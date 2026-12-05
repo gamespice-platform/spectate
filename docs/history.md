@@ -15,3 +15,7 @@ The history ring is validated against the delay because gs-timer once shipped `m
 ## Mirrors drew from the origin
 
 Before the wire carried `"d"`, every client drew every death camera from the world origin; before a mirror recorded history, turning on a delay put every followed camera at identity. Both are now rules in [design.md](design.md#a-mirror-is-told-records-its-own-history-and-refuses-to-start-the-chain).
+
+## The death camera over the killer's head, and one probe eased toward two places
+
+Fatal Contact's footage (2026-12-05, frame f29) had death cameras hovering just over the killer looking down at their feet: killed point-blank, the eye 2 m above the body was above the killer's head. The stand-back that already existed for a hidden killer now covers a killer within `DEATH_NEAR_DISTANCE` too. Making it fire found the second bug: the camera clipped both the over-the-body point and the stand-back point through the one probe each frame, and an eased probe asked for two places a frame stays near the first, so the stand-back stood about 1 m from the pivot instead of 2.5 m. Only the point used goes through the probe now, the hidden-killer ray is cast from an unprobed sweep, and `on_death` resets the probe because a death is a cut.

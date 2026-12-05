@@ -15,7 +15,6 @@ addons/gs_spectate/runtime/gs_spectator_host.gd::camera_for::dynamic_call	1
 addons/gs_spectate/runtime/gs_spectator_host.gd::describe::untyped_array	1
 addons/gs_spectate/runtime/gs_spectator_manager.gd::<members>::untyped_array	3
 addons/gs_spectate/runtime/gs_spectator_manager.gd::_exists::dynamic_call	1
-addons/gs_spectate/runtime/gs_spectator_manager.gd::_killer_hidden::untyped_array	1
 addons/gs_spectate/runtime/gs_spectator_manager.gd::_poses::untyped_array	2
 addons/gs_spectate/runtime/gs_spectator_manager.gd::apply_wire::untyped_array	2
 addons/gs_spectate/runtime/gs_spectator_manager.gd::camera_2d_of::alloc	1

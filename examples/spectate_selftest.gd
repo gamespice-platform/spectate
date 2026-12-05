@@ -17,7 +17,7 @@ extends "res://examples/spectate_selftest_base.gd"
 ## the refusal is a [code]push_error[/code] because it is a wiring mistake.
 
 const SECTIONS := 13
-const CHECKS := 137
+const CHECKS := 139
 
 
 func _ready() -> void:
@@ -177,6 +177,14 @@ func _test_cameras_in_a_level() -> void:
 		"with one, the killer behind the wall, it stands back from the body on the open side (z %.2f)" % back.origin.z)
 	_check((-back.basis.z).dot(to_body) > 0.99 and space.intersect_ray(PhysicsRayQueryParameters3D.create(back.origin, Vector3(10, 0.5, 4), 1)).is_empty(),
 		"and looks at the body, with nothing in the way")
+
+	# Killed point-blank, the killer 0.8 m away: from 2 m over the body the eye was above
+	# their head looking at their feet (the footage's f29). It stands back from both instead.
+	m.on_death("cy", Vector3(10, 2, -0.8), "bob", 0)
+	var close := m.camera_of("cy")
+	_check(close.origin.z < -2.5 and close.origin.distance_to(Vector3(10, 2, 0)) > 2.5,
+		"a killer standing over the body: the camera stands back from both (z %.2f, %.2f m from the killer)" % [close.origin.z, close.origin.distance_to(Vector3(10, 2, 0))])
+	_check((-close.basis.z).dot((Vector3(10, 2.5, -0.8) - close.origin).normalized()) > 0.99, "and looks at the body, the killer behind it")
 
 	var _again := m.camera_of("ada")
 	_check(m._probes.size() == 2, "one probe per viewer, so two viewers do not ease each other")
