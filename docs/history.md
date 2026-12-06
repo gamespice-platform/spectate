@@ -19,3 +19,7 @@ Before the wire carried `"d"`, every client drew every death camera from the wor
 ## The death camera over the killer's head, and one probe eased toward two places
 
 Fatal Contact's footage (2026-12-05, frame f29) had death cameras hovering just over the killer looking down at their feet: killed point-blank, the eye 2 m above the body was above the killer's head. The stand-back that already existed for a hidden killer now covers a killer within `DEATH_NEAR_DISTANCE` too. Making it fire found the second bug: the camera clipped both the over-the-body point and the stand-back point through the one probe each frame, and an eased probe asked for two places a frame stays near the first, so the stand-back stood about 1 m from the pivot instead of 2.5 m. Only the point used goes through the probe now, the hidden-killer ray is cast from an unprobed sweep, and `on_death` resets the probe because a death is a cut.
+
+## The death camera stood back into a wall
+
+Fatal Contact's footage (2026-12-05): killed point-blank with a wall behind the body, the stand-back went straight away from the killer, so the pulled-in eye sat at the wall and faced it. `GSSpectatorBackDirection` now tries the away direction, then eight turns of it (`TURNS`), and takes the first with full clearance, else the one with most room, decided once per death and cached with the death position. The selftest has a wall behind the body (fails without the change).

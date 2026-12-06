@@ -98,6 +98,8 @@ var _probes: Dictionary = {}
 ## Decided once a death, so a killer walking in and out of a doorway does not cut the
 ## camera between two places for the whole of the death cam.
 var _death_framing: Dictionary = {}
+## Which way the stand-back goes, chosen once a death.
+var _back := GSSpectatorBackDirection.new()
 var _tick: int = 0
 ## Whether the last [method _pose_of] found a pose (it returns a transform, not a pair).
 var _pose_found: bool = false
@@ -152,6 +154,7 @@ func forget(key: String) -> void:
 	_views.erase(key)
 	_probes.erase(key)
 	_death_framing.erase(key)
+	_back.forget(key)
 
 
 ## Whether a viewer is allowed to watch anybody at all, and why not when they are not.
@@ -617,6 +620,9 @@ func camera_of(key: String) -> Transform3D:
 				var away := v.death_position - at
 				away.y = 0.0
 				away = away.normalized() if away.length_squared() > 0.0001 else Vector3.BACK
+				# Away from the killer is the first choice, not the only one: a body against a
+				# wall on that side pulled the eye to the wall and looked at its face.
+				away = _back.choose(camera_world, camera_mask, key, v.death_position, pivot, away, DEATH_BACK_DISTANCE, DEATH_BACK_HEIGHT)
 				var back := _clear_of_level(key, pivot, v.death_position + away * DEATH_BACK_DISTANCE + Vector3.UP * DEATH_BACK_HEIGHT)
 				return _looking_from(back, v.death_position + Vector3.UP * 0.5)
 			look = _clear_of_level(key, pivot, look)

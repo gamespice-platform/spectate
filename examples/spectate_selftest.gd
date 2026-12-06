@@ -17,7 +17,7 @@ extends "res://examples/spectate_selftest_base.gd"
 ## the refusal is a [code]push_error[/code] because it is a wiring mistake.
 
 const SECTIONS := 13
-const CHECKS := 139
+const CHECKS := 142
 
 
 func _ready() -> void:
@@ -186,12 +186,36 @@ func _test_cameras_in_a_level() -> void:
 		"a killer standing over the body: the camera stands back from both (z %.2f, %.2f m from the killer)" % [close.origin.z, close.origin.distance_to(Vector3(10, 2, 0))])
 	_check((-close.basis.z).dot((Vector3(10, 2.5, -0.8) - close.origin).normalized()) > 0.99, "and looks at the body, the killer behind it")
 
+	await _wall_behind_the_body(m, space)
+
 	var _again := m.camera_of("ada")
 	_check(m._probes.size() == 2, "one probe per viewer, so two viewers do not ease each other")
 
 	wall.queue_free()
 	roof.queue_free()
 	m.queue_free()
+
+
+func _wall_behind_the_body(m: GSSpectatorManager, space: PhysicsDirectSpaceState3D) -> void:
+	# The same point-blank death with a wall right behind the body, on the side away from the
+	# killer: standing back that way put the eye at the wall, looking at its face. It stands back
+	# along the open side instead, clear of the wall, the whole distance, looking at the body.
+	var behind := _box(Vector3(10, 2, -2.2), Vector3(10, 6, 0.4))
+	await get_tree().physics_frame
+	await get_tree().physics_frame
+	var body_at := Vector3(10, 2, -0.6)
+	var straight := body_at + Vector3(0, 0, -1) * 2.5 + Vector3.UP * 1.8
+	_check(not space.intersect_ray(PhysicsRayQueryParameters3D.create(body_at + Vector3.UP, straight, 1)).is_empty(),
+		"armed: standing straight back from the killer runs into the wall behind the body")
+	m.on_death("cy", body_at, "bob", 0)
+	var aside := m.camera_of("cy")
+	var flat_back := Vector2(aside.origin.x - body_at.x, aside.origin.z - body_at.z).length()
+	_check(flat_back > 2.2 and not GSCameraProbe.is_inside(space, aside.origin, 0.15, 1),
+		"a body against a wall: the camera still stands back %.2f m (not pulled to the wall), clear of it" % flat_back)
+	_check((-aside.basis.z).dot((body_at + Vector3.UP * 0.5 - aside.origin).normalized()) > 0.99
+		and space.intersect_ray(PhysicsRayQueryParameters3D.create(aside.origin, body_at + Vector3.UP * 0.5, 1)).is_empty(),
+		"and looks at the body with nothing in the way, not at the wall")
+	behind.queue_free()
 
 
 func _box(at: Vector3, size: Vector3) -> StaticBody3D:
