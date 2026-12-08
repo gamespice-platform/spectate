@@ -11,12 +11,27 @@ A spectator view is an easy way to cheat, so the server decides:
 
 A dead player gets a short death cam where they fell, a freeze cam on their killer, then first person on a teammate. If the target dies or leaves, they move to somebody else.
 
-## Install
+## What it does
+
+| Feature | State |
+| --- | --- |
+| Who a player may watch, by rules | Works |
+| Cycle targets and change camera mode (`next_target`, `set_mode`) | Works |
+| Camera as a `Transform3D`, or a 2D position and angle | Works |
+| Custom filter (`target_filter`) and `force_camera` rule | Works |
+| Server sends each viewer their view; client manager mirrors it (`to_wire`, `apply_wire`) | Works |
+
+## Install / Getting started
 
 1. Get [Godot 4.7](https://godotengine.org/download).
 2. Either use [GameSpice Bootstrap](https://github.com/gamespice-platform/bootstrap), which clones every project and links the addons, or copy `addons/gs_spectate/` and [GameSpice Core](https://github.com/gamespice-platform/core)'s `addons/gs_core/` into your project and enable gs-spectate in *Project > Project Settings > Plugins*.
 
 GameSpice Core is the only dependency.
+
+```bash
+git clone https://github.com/gamespice-platform/spectate
+cp -r spectate/addons/gs_spectate your-project/addons/   # then enable the plugin; copy gs_core too
+```
 
 ## Use
 
@@ -80,6 +95,11 @@ Example: `GS_SPECTATE_FORCE_CAMERA=0 <your server> --spectate-delay-ticks=640`.
 ## Testing
 
 Import the project once, then run `examples/spectate_selftest.tscn` headless with Godot.
+
+## Documentation
+
+- [`docs/design.md`](docs/design.md): GameSpice Spectate design.
+- [`docs/history.md`](docs/history.md): GameSpice Spectate history.
 
 ## Used by
 
