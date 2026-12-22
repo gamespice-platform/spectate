@@ -47,3 +47,17 @@ func choose(world: World3D, mask: int, key: String, death: Vector3, pivot: Vecto
 func forget(key: String) -> void:
 	_death.erase(key)
 	_dir.erase(key)
+
+
+## A camera at [param from] looking at [param at]; level when the two are one point.
+static func looking_from(from: Vector3, at: Vector3) -> Transform3D:
+	var dir := at - from
+	if dir.length_squared() < 0.0001:
+		return Transform3D(Basis.IDENTITY, from)
+	var t := Transform3D(Basis.IDENTITY, from)
+	# looking_at with a near-vertical direction produces a degenerate basis, which draws
+	# a camera pointing at nothing and reads as the world having vanished.
+	var up := Vector3.UP
+	if absf(dir.normalized().dot(up)) > 0.999:
+		up = Vector3.FORWARD
+	return t.looking_at(at, up)

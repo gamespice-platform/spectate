@@ -40,6 +40,7 @@ func _run() -> void:
 	_test_cameras()
 	await _test_cameras_in_a_level()
 	_test_delay_and_wire()
+	_test_recheck()
 	_test_host()
 	_test_host_subclass()
 
@@ -228,6 +229,53 @@ func _box(at: Vector3, size: Vector3) -> StaticBody3D:
 	body.position = at
 	add_child(body)
 	return body
+
+
+## The sleeping sweep ([member GSSpectatorManager.recheck_ticks]) moves the same views on the same ticks as the one that looks every tick.
+func _test_recheck() -> void:
+	_section("looking only when something changed")
+
+	var logs: Array[PackedStringArray] = []
+	for every in [0, 16]:
+		_world({"ada": 1, "bob": 1, "cat": 1, "dan": 2})
+		var m := _manager()
+		m.recheck_ticks = every
+		m.rules.death_cam_ticks = 5
+		m.rules.freeze_cam_ticks = 7
+		var _s := m.setup()
+		var out := PackedStringArray()
+		# Taken once: asking for a view wakes the manager.
+		var ada := m.view("ada")
+		var bob := m.view("bob")
+		for t in range(1, 90):
+			if t == 10:
+				_alive["ada"] = false
+				m.on_death("ada", Vector3.ONE, "dan", t)
+			elif t == 40:
+				_alive["bob"] = false
+				m.on_death("bob", Vector3.ZERO, "dan", t)
+			elif t == 60:
+				_alive["bob"] = true
+				m.on_spawn("bob")
+			elif t == 70:
+				_alive["ada"] = true
+				m.on_spawn("ada")
+			m.advance(t)
+			out.append("%d %d %s %d %s" % [t, ada.mode, ada.target, bob.mode, bob.target])
+		logs.append(out)
+	_check(logs[0] == logs[1], "deaths, timed cameras and spawns give the same views")
+
+	_world({"ada": 1, "bob": 1, "cat": 1})
+	_alive["ada"] = false
+	var sleeper := _manager()
+	sleeper.recheck_ticks = 16
+	var _r := sleeper.setup()
+	var _w := sleeper.watch("ada", "bob")
+	sleeper.advance(1)
+	_alive["bob"] = false
+	for t in range(2, 18):
+		sleeper.advance(t)
+	_check(sleeper.view("ada").target == "cat", "a change nobody reported is found within the interval")
 
 
 func _test_delay_and_wire() -> void:

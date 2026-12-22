@@ -103,3 +103,8 @@ func apply_wire(w: Dictionary) -> void:
 
 func _to_string() -> String:
 	return "GSSpectatorView(%s %s %s)" % [key, Mode.keys()[mode], target]
+
+
+## One line for a console: who watches, how, whom, and until when.
+func describe_line() -> String:
+	return "  %-16s %-13s %s%s" % [key, Mode.keys()[mode], target if target != "" else "-", (" until %d" % until_tick) if is_timed() else ""]

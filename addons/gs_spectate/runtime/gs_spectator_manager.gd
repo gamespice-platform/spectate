@@ -70,6 +70,10 @@ var pose_fn: Callable = Callable()
 ## An extra rule about who may be watched. [code](viewer, target) -> bool[/code]
 var target_filter: Callable = Callable()
 
+## Ticks between two looks at every viewer's target. 0 looks every tick. Above 0, [method advance] sleeps until a timed camera runs out,
+## this many ticks passed, or a death, a spawn, a departure, a view change or [method recheck] woke it.
+@export var recheck_ticks: int = 0
+
 var history: GSSpectatorHistory = null
 
 ## The level a chase or death camera must stay out of. Null: transforms are returned as
@@ -101,6 +105,9 @@ var _death_framing: Dictionary = {}
 ## Which way the stand-back goes, chosen once a death.
 var _back := GSSpectatorBackDirection.new()
 var _tick: int = 0
+## The next tick [method advance] has work on, and the last it did it on (a tick before that is a clock that restarted).
+var _wake: int = 0
+var _swept: int = 0
 ## Whether the last [method _pose_of] found a pose (it returns a transform, not a pair).
 var _pose_found: bool = false
 
@@ -128,11 +135,18 @@ func setup() -> GSResult:
 # --- Views -------------------------------------------------------------------
 
 func view(key: String) -> GSSpectatorView:
+	# Every caller may change what it is handed, so the next tick looks.
+	recheck()
 	var v: GSSpectatorView = _views.get(key, null)
 	if v == null:
 		v = GSSpectatorView.new(key)
 		_views[key] = v
 	return v
+
+
+## Has the next [method advance] look at every viewer. For what the manager is not told: a team, a rule or [member target_filter] changed.
+func recheck() -> void:
+	_wake = -1
 
 
 func is_spectating(key: String) -> bool:
@@ -464,6 +478,7 @@ func _hand_over(v: GSSpectatorView) -> void:
 
 ## Somebody respawned. Stops them watching.
 func on_spawn(key: String) -> void:
+	recheck()
 	stop(key)
 
 
@@ -473,6 +488,7 @@ func on_spawn(key: String) -> void:
 ## chosen from [member participants_fn], so a game that reports the departure first and
 ## removes the player second picks the player who just left.
 func on_leave(key: String) -> void:
+	recheck()
 	forget(key)
 	if not rules.auto_retarget:
 		return
@@ -520,6 +536,30 @@ func advance(tick: int) -> void:
 		# retargeting are the server's decisions, so nothing below runs here.
 		return
 
+	if tick < _wake and tick > _swept:
+		return
+	_wake = tick
+	_sweep(tick)
+	_swept = tick
+	# A handler of what the sweep emitted may have asked for another look.
+	if _wake == tick:
+		_wake = _next_wake(tick)
+
+
+## The next tick with work: the first timed camera to run out, and [member recheck_ticks] at the latest.
+func _next_wake(tick: int) -> int:
+	if recheck_ticks <= 0:
+		return tick
+	var next := tick + recheck_ticks
+	for id: Variant in _views:
+		var v: GSSpectatorView = _views[id]
+		if v.is_timed():
+			next = mini(next, v.until_tick)
+	return next
+
+
+## Runs out the timed cameras and moves every viewer whose target may not be watched any more.
+func _sweep(tick: int) -> void:
 	for id: Variant in _views.keys():
 		var v: GSSpectatorView = _views[id]
 		if not v.is_watching():
@@ -537,14 +577,8 @@ func advance(tick: int) -> void:
 		if not rules.auto_retarget:
 			continue
 		if v.is_timed():
-			# A timed camera is the SERVER's own choice and hands over on its own when
-			# it runs out. Applying the target policy to one breaks the single most
-			# important camera in the game: the freeze camera shows your KILLER, who is
-			# by definition on the other team — which is exactly the target
-			# `force_camera 1` forbids. Retargeting it moved every player off their
-			# killer on the tick after they died, so nobody on a competitive server
-			# ever saw who shot them, and every check about the camera's *mode* still
-			# passed because the mode was right and only the target had moved.
+			# The server's own choice, which hands over when it runs out. The freeze camera shows the killer,
+			# on the other team: exactly the target `force_camera 1` forbids, so the policy must not touch it.
 			continue
 		if v.mode == GSSpectatorView.Mode.ROAMING and not rules.roaming_permitted():
 			# An operator turned roaming off (or restricted the camera) while somebody was
@@ -610,13 +644,8 @@ func camera_of(key: String) -> Transform3D:
 			var flat := Vector2(at.x - v.death_position.x, at.z - v.death_position.z)
 			var near := killer_found and flat.length_squared() < DEATH_NEAR_DISTANCE * DEATH_NEAR_DISTANCE
 			if v.killer != "" and _stand_back(key, v.death_position, pivot, look, at, near):
-				# [b]A killer behind a wall is a frame of the wall.[/b] Pulled clear of the
-				# level, the camera still looked at somebody through it, and a death against
-				# a wall read as a camera inside one (the play test's teal frame). So when
-				# the wall is between them, the camera stands back from the body on the open
-				# side, away from the killer, and looks at the body instead. Only this point
-				# goes through the viewer's probe: one eased toward two places a frame stays
-				# at the nearer.
+				# A killer behind a wall is a frame of the wall, so the camera stands back on the open side and looks at
+				# the body. Only this point goes through the viewer's probe: one eased toward two places a frame stays at the nearer.
 				var away := v.death_position - at
 				away.y = 0.0
 				away = away.normalized() if away.length_squared() > 0.0001 else Vector3.BACK
@@ -624,9 +653,9 @@ func camera_of(key: String) -> Transform3D:
 				# wall on that side pulled the eye to the wall and looked at its face.
 				away = _back.choose(camera_world, camera_mask, key, v.death_position, pivot, away, DEATH_BACK_DISTANCE, DEATH_BACK_HEIGHT)
 				var back := _clear_of_level(key, pivot, v.death_position + away * DEATH_BACK_DISTANCE + Vector3.UP * DEATH_BACK_HEIGHT)
-				return _looking_from(back, v.death_position + Vector3.UP * 0.5)
+				return GSSpectatorBackDirection.looking_from(back, v.death_position + Vector3.UP * 0.5)
 			look = _clear_of_level(key, pivot, look)
-			return _looking_from(look, at)
+			return GSSpectatorBackDirection.looking_from(look, at)
 
 		GSSpectatorView.Mode.FIRST_PERSON, GSSpectatorView.Mode.FREEZE_CAM:
 			var got := _pose_of(v.target)
@@ -706,19 +735,6 @@ func _pose_of(key: String) -> Transform3D:
 	return pose_fn.call(key) as Transform3D  # perf-lint: allow dynamic_call the game's pose hook
 
 
-static func _looking_from(from: Vector3, at: Vector3) -> Transform3D:
-	var dir := at - from
-	if dir.length_squared() < 0.0001:
-		return Transform3D(Basis.IDENTITY, from)
-	var t := Transform3D(Basis.IDENTITY, from)
-	# looking_at with a near-vertical direction produces a degenerate basis, which draws
-	# a camera pointing at nothing and reads as the world having vanished.
-	var up := Vector3.UP
-	if absf(dir.normalized().dot(up)) > 0.999:
-		up = Vector3.FORWARD
-	return t.looking_at(at, up)
-
-
 ## Move a roaming camera. The game feeds this from its own input sampler, because what
 ## a free camera's controls are is a game's decision and not this addon's.
 func move_free(key: String, position: Vector3, basis: Basis) -> GSResult:
@@ -778,14 +794,5 @@ func describe_lines() -> PackedStringArray:
 			]
 	)
 	for key in viewers():
-		var v: GSSpectatorView = _views[key]
-		out.append(
-			"  %-16s %-13s %s%s"
-				% [
-					key,
-					GSSpectatorView.Mode.keys()[v.mode],
-					v.target if v.target != "" else "-",
-					(" until %d" % v.until_tick) if v.is_timed() else "",
-				]
-		)
+		out.append((_views[key] as GSSpectatorView).describe_line())
 	return out
