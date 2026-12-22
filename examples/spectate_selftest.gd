@@ -16,8 +16,8 @@ extends "res://examples/spectate_selftest_base.gd"
 ## a mirror". The last section asserts that a mirror REFUSES to start the death chain, and
 ## the refusal is a [code]push_error[/code] because it is a wiring mistake.
 
-const SECTIONS := 13
-const CHECKS := 142
+const SECTIONS := 14
+const CHECKS := 144
 
 
 func _ready() -> void:

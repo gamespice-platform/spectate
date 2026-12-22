@@ -1,12 +1,9 @@
 class_name GSSpectatorBackDirection
 extends RefCounted
 
-## Which way a death camera stands back from a body: straight away from the killer when the level
-## leaves the whole distance clear there, else the first of the directions turned 45, 90, 135 and
-## 180 degrees to either side that does, else the one with the most room.
-##
-## Decided on the first frame of a death and kept for it, so the camera does not swing between
-## two places. Split from [GSSpectatorManager] to keep that file under its size budget.
+## Which way a death camera stands back from a body: straight from the killer when the whole distance is clear, else the first clear
+## direction turned 45, 90, 135 or 180 degrees either way, else the roomiest. Decided on a death's first frame and kept, so the camera
+## does not swing. Split from [GSSpectatorManager] to keep that file under its size budget.
 
 ## The turns from "away from the killer" tried, in order (radians): straight, then 45 degrees
 ## either way, 90, 135 and straight at the killer last.
