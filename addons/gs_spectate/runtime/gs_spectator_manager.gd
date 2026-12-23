@@ -134,9 +134,10 @@ func setup() -> GSResult:
 
 # --- Views -------------------------------------------------------------------
 
-func view(key: String) -> GSSpectatorView:
-	# Every caller may change what it is handed, so the next tick looks.
-	recheck()
+## [param changing] false is a promise to read only: it leaves a sleeping [method advance] asleep.
+func view(key: String, changing := true) -> GSSpectatorView:
+	if changing:
+		recheck()
 	var v: GSSpectatorView = _views.get(key, null)
 	if v == null:
 		v = GSSpectatorView.new(key)
@@ -156,11 +157,10 @@ func is_spectating(key: String) -> bool:
 
 func viewers() -> PackedStringArray:
 	var out := PackedStringArray()
-	var ids: Array = _views.keys()
-	ids.sort()
-	for id: Variant in ids:
-		if (_views[id] as GSSpectatorView).is_watching():
-			out.append(str(id))
+	for id: String in _views:
+		if (_views[id] as GSSpectatorView).mode != GSSpectatorView.Mode.NONE:
+			out.append(id)
+	out.sort()
 	return out
 
 
@@ -738,7 +738,7 @@ func _pose_of(key: String) -> Transform3D:
 ## Move a roaming camera. The game feeds this from its own input sampler, because what
 ## a free camera's controls are is a game's decision and not this addon's.
 func move_free(key: String, position: Vector3, basis: Basis) -> GSResult:
-	var v := view(key)
+	var v := view(key, false)
 	if v.mode != GSSpectatorView.Mode.ROAMING:
 		return GSResult.fail(
 			GSError.CODE_STATE, "%s is not roaming." % key

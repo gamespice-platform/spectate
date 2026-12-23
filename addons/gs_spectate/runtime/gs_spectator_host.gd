@@ -169,7 +169,10 @@ func advance_client(tick: int) -> void:
 			manager.stop(key)
 			_seen_dead.erase(key)
 		elif not _is_alive(key):
-			_seen_dead[key] = true
+			if not _seen_dead.has(key):
+				_seen_dead[key] = true
+				# Whoever watches this one moves on the next tick, not at the end of a sleep.
+				manager.recheck()
 		elif _seen_dead.has(key):
 			_seen_dead.erase(key)
 			manager.on_spawn(key)
@@ -212,21 +215,21 @@ func is_spectating(key: String) -> bool:
 
 
 func mode_of(key: String) -> int:
-	return int(manager.view(key).mode) if manager != null else 0
+	return int(manager.view(key, false).mode) if manager != null else 0
 
 
 ## Who a viewer is watching, or "".
 func watching(key: String) -> String:
 	if not is_spectating(key):
 		return ""
-	return manager.view(key).target
+	return manager.view(key, false).target
 
 
 ## Where the viewer's camera goes this frame. Identity when they are playing.
 func camera_for(key: String) -> Transform3D:
 	if not is_spectating(key):
 		return Transform3D.IDENTITY
-	var view := manager.view(key)
+	var view := manager.view(key, false)
 	if view.mode == GSSpectatorView.Mode.FIXED and fixed_index_fn.is_valid():
 		view.fixed_index = int(fixed_index_fn.call(key))
 	return manager.camera_of(key)
@@ -296,7 +299,7 @@ func can_roam(key: String) -> bool:
 
 
 func is_roaming(key: String) -> bool:
-	return is_spectating(key) and manager.view(key).mode == GSSpectatorView.Mode.ROAMING
+	return is_spectating(key) and manager.view(key, false).mode == GSSpectatorView.Mode.ROAMING
 
 
 ## Operator change of [code]force_camera[/code] (0 to 2), from the next decision on.
@@ -334,7 +337,7 @@ func apply_view(
 func line_for(key: String) -> String:
 	if not is_spectating(key):
 		return ""
-	var view := manager.view(key)
+	var view := manager.view(key, false)
 	var who := _name_of(view.target)
 	var touch := GSPlatform.has_touch()
 	var roam := "   %s: free camera" % roam_key if can_roam(key) and not touch else ""

@@ -14,5 +14,6 @@ extends RefCounted
 #    longer fails validate(); roaming_permitted() is simply false.
 # 4: GSSpectatorHost, the shared wrapper over GSSpectatorManager a game configures with
 #    exports (guard_roam, hooks) instead of overriding.
-const LEVEL := 4
+# 5: GSSpectatorManager.view(key, false) reads a view without waking a sleeping advance (recheck_ticks).
+const LEVEL := 5
 const OLDEST := 1

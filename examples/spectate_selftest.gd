@@ -231,6 +231,30 @@ func _box(at: Vector3, size: Vector3) -> StaticBody3D:
 	return body
 
 
+## A host that sleeps between looks: reading a view leaves it asleep, and a death a client sees wakes it.
+func _host_sleeps(h: _Host) -> void:
+	var kept := h.manager.recheck_ticks
+	h.manager.recheck_ticks = 1000
+	h.alive["a"] = false
+	h.death("a", Vector3.ZERO, "")
+	var _w := h.watch("a", "b")
+	h.advance_client(h.tick + 1)
+	h.advance_client(h.tick + 2)
+	h.alive["b"] = false
+	var _reads := [h.mode_of("a"), h.watching("a"), h.camera_for("a"), h.is_roaming("a"), h.line_for("a")]
+	h.advance_client(h.tick + 3)
+	_check(h.watching("a") == "b", "reading a view every frame does not wake a sleeping sweep")
+	h.death("b", Vector3.ZERO, "")
+	h.advance_client(h.tick + 4)
+	h.advance_client(h.tick + 5)
+	_check(h.watching("a") != "b", "a death a client sees moves whoever watched them")
+	h.manager.recheck_ticks = kept
+	for key: String in ["a", "b"]:
+		h.alive[key] = true
+		h.spawned(key)
+	h.advance_client(h.tick + 6)
+
+
 ## The sleeping sweep ([member GSSpectatorManager.recheck_ticks]) moves the same views on the same ticks as the one that looks every tick.
 func _test_recheck() -> void:
 	_section("looking only when something changed")
@@ -507,6 +531,7 @@ func _test_host() -> void:
 	h.alive["b"] = true
 	h.advance_client(h.tick)
 	_check(not h.is_spectating("b"), "a client sees the respawn from liveness alone")
+	_host_sleeps(h)
 
 	h.set_force_camera(9)
 	_check(h.manager.rules.force_camera == 2, "set_force_camera clamps")
