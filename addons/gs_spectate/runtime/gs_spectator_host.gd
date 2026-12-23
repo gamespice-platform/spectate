@@ -55,6 +55,7 @@ func setup() -> GSResult:
 	manager.team_fn = _team_of
 	manager.alive_fn = _is_alive
 	manager.pose_fn = _pose_of
+	manager.body_fn = _body_of
 	add_child(manager)
 
 	var res := manager.setup()
@@ -107,6 +108,11 @@ func _is_alive(_key: String) -> bool:
 ## Where somebody's eyes are, from where this process draws them. See [method eye_pose].
 func _pose_of(_key: String) -> Transform3D:
 	return Transform3D.IDENTITY
+
+
+## Where a dead player's body is now, or Vector3.INF for none. See [member GSSpectatorRules.death_cam_on_body].
+func _body_of(_key: String) -> Vector3:
+	return Vector3.INF
 
 
 ## The simulation's tick, for [method advance_live] and [method death].

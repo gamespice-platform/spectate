@@ -15,5 +15,7 @@ extends RefCounted
 # 4: GSSpectatorHost, the shared wrapper over GSSpectatorManager a game configures with
 #    exports (guard_roam, hooks) instead of overriding.
 # 5: GSSpectatorManager.view(key, false) reads a view without waking a sleeping advance (recheck_ticks).
-const LEVEL := 5
+# 6: GSSpectatorRules.death_cam_on_body (off), GSSpectatorManager.body_fn,
+#    GSSpectatorHost._body_of: a death camera that frames the viewer's own body.
+const LEVEL := 6
 const OLDEST := 1

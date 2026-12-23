@@ -21,8 +21,8 @@ Read the family [CLAUDE.md](../../CLAUDE.md) first.
 | `core/gs_spectator_view.gd` | `GSSpectatorView`: one viewer, a `Mode` and a target; its wire form carries the death position `"d"` |
 | `core/gs_spectator_history.gd` | `GSSpectatorHistory`: a bounded ring of where everybody was; `sample` returns `[Transform3D, found]` |
 | `runtime/gs_spectator_manager.gd` | `GSSpectatorManager`: the one node a game holds; `camera_of`, `camera_2d_of`, `on_death`, `on_leave`, `targets_for`, `move_free`, wire form |
-| `runtime/gs_spectator_host.gd` | `GSSpectatorHost`: the wrapper games repeat; subclass and override `_participants`, `_team_of`, `_is_alive`, `_pose_of`, `_current_tick`, `_tune_rules` |
-| `gs_spectate_api.gd` | the API level (5 since `view(key, false)`) |
+| `runtime/gs_spectator_host.gd` | `GSSpectatorHost`: the wrapper games repeat; subclass and override `_participants`, `_team_of`, `_is_alive`, `_pose_of`, `_body_of`, `_current_tick`, `_tune_rules` |
+| `gs_spectate_api.gd` | the API level (6 since the death camera that frames your own body) |
 | `examples/spectate_selftest.tscn` | the suite; its "stay out of the level" section is the only one with a level |
 
 Paths except `examples/` are in `addons/gs_spectate/`.

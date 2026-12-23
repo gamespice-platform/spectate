@@ -17,7 +17,7 @@ extends "res://examples/spectate_selftest_base.gd"
 ## the refusal is a [code]push_error[/code] because it is a wiring mistake.
 
 const SECTIONS := 14
-const CHECKS := 146
+const CHECKS := 151
 
 
 func _ready() -> void:
@@ -188,6 +188,7 @@ func _test_cameras_in_a_level() -> void:
 	_check((-close.basis.z).dot((Vector3(10, 2.5, -0.8) - close.origin).normalized()) > 0.99, "and looks at the body, the killer behind it")
 
 	await _wall_behind_the_body(m, space)
+	_own_body(m)
 
 	var _again := m.camera_of("ada")
 	_check(m._probes.size() == 2, "one probe per viewer, so two viewers do not ease each other")
@@ -217,6 +218,31 @@ func _wall_behind_the_body(m: GSSpectatorManager, space: PhysicsDirectSpaceState
 		and space.intersect_ray(PhysicsRayQueryParameters3D.create(aside.origin, body_at + Vector3.UP * 0.5, 1)).is_empty(),
 		"and looks at the body with nothing in the way, not at the wall")
 	behind.queue_free()
+
+
+## death_cam_on_body: a ranged kill and a fall both keep the body in frame, at its ragdoll when the game has one.
+func _own_body(m: GSSpectatorManager) -> void:
+	var died := Vector3(-30, 0, 0)
+	m.camera_world = null
+	m.on_death("cy", died, "bob", 0)
+	_check(_off_view(m.camera_of("cy"), died) > 20.0, "armed: without the rule a ranged killer's death camera has the body out of view")
+	m.rules.death_cam_on_body = true
+	var ranged := m.camera_of("cy")
+	_check(_off_view(ranged, died + Vector3.UP * 0.5) < 1.0 and ranged.origin.distance_to(died) < 4.0,
+		"with it a ranged kill frames the body (%.1f degrees off)" % _off_view(ranged, died))
+	_check(Vector2(ranged.origin.x - 10.0, ranged.origin.z).length() > Vector2(died.x - 10.0, died.z).length(), "from the side away from the killer")
+	m.on_death("cy", died + Vector3(0, 0, 20), "", 0)
+	_check(_off_view(m.camera_of("cy"), died + Vector3(0, 0.5, 20)) < 1.0, "a fall or a suicide frames the body too")
+	var flung := died + Vector3(3, 4, 20)
+	m.body_fn = func(_key: String) -> Vector3: return flung
+	_check(_off_view(m.camera_of("cy"), flung) < 1.0, "and follows the ragdoll the game hands it")
+	m.body_fn = Callable()
+	m.rules.death_cam_on_body = false
+
+
+## Degrees between the camera's forward and [param point].
+func _off_view(cam: Transform3D, point: Vector3) -> float:
+	return rad_to_deg((-cam.basis.z).angle_to(point - cam.origin))
 
 
 func _box(at: Vector3, size: Vector3) -> StaticBody3D:

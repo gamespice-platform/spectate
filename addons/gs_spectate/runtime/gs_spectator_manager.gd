@@ -67,6 +67,10 @@ var alive_fn: Callable = Callable()
 ## origin sits in the floor, and a first-person camera derived from one is at the knees.
 var pose_fn: Callable = Callable()
 
+## (key: String) -> Vector3: where that dead player's body (ragdoll) is now, or
+## Vector3.INF for none. Read by the death camera under [member GSSpectatorRules.death_cam_on_body].
+var body_fn: Callable = Callable()
+
 ## An extra rule about who may be watched. [code](viewer, target) -> bool[/code]
 var target_filter: Callable = Callable()
 
@@ -83,6 +87,7 @@ var camera_world: World3D = null
 ## Layers the chase and death cameras stop against: the level, not the players.
 var camera_mask: int = 1
 
+const DeathCam := preload("gs_spectator_death_cam.gd")
 ## Metres above where somebody fell that the death camera's pivot is: a point inside where
 ## their body was, so clear of the level, from which the camera is pulled in.
 const DEATH_PIVOT_HEIGHT := 1.0
@@ -627,6 +632,8 @@ func camera_of(key: String) -> Transform3D:
 			return fixed_cameras[posmod(v.fixed_index, fixed_cameras.size())]
 
 		GSSpectatorView.Mode.DEATH_CAM:
+			if rules.death_cam_on_body:
+				return DeathCam.body_view(self, key, v)
 			# Fixed on where they fell, looking at whoever did it. A death camera that
 			# follows a corpse goes into the floor with it.
 			var look := v.death_position + Vector3.UP * 2.0
@@ -643,7 +650,7 @@ func camera_of(key: String) -> Transform3D:
 			# the camera stands back then too.
 			var flat := Vector2(at.x - v.death_position.x, at.z - v.death_position.z)
 			var near := killer_found and flat.length_squared() < DEATH_NEAR_DISTANCE * DEATH_NEAR_DISTANCE
-			if v.killer != "" and _stand_back(key, v.death_position, pivot, look, at, near):
+			if v.killer != "" and DeathCam.stands_back(self, key, v.death_position, pivot, look, at, near):
 				# A killer behind a wall is a frame of the wall, so the camera stands back on the open side and looks at
 				# the body. Only this point goes through the viewer's probe: one eased toward two places a frame stays at the nearer.
 				var away := v.death_position - at
@@ -673,30 +680,6 @@ func camera_of(key: String) -> Transform3D:
 
 		_:
 			return Transform3D.IDENTITY
-
-
-## Whether the death camera stands back from the body: when the killer is [param near] it
-## (the eye over the body would be over their head), or when the level stands between the
-## camera and the killer at [param killer] (only with a [member camera_world]); the camera is
-## [param look] pulled toward [param pivot] until clear, by a sweep that leaves the probe alone.
-## Decided on the first frame of a death and kept for it ([member _death_framing]), so a killer
-## stepping in and out of reach does not cut the camera between two places.
-func _stand_back(key: String, death: Vector3, pivot: Vector3, look: Vector3, killer: Vector3, near: bool) -> bool:
-	if _death_framing.has(key):
-		var framed: Array = _death_framing[key]  # perf-lint: allow untyped_array a [Vector3, bool] pair, read once per frame of a death cam
-		if (framed[0] as Vector3).is_equal_approx(death):
-			return bool(framed[1])
-	if camera_world == null:
-		return near  # Nothing to cast against, and nothing kept: a level set later is asked.
-	var hidden := near
-	if not hidden:
-		var space := camera_world.direct_space_state  # perf-lint: allow singleton_lookup once per death, cached in _death_framing
-		var from := pivot + (look - pivot).normalized() * GSCameraProbe.clear_length(space, pivot, look, 0.23, camera_mask)  # 0.23: the probe's radius and skin
-		if space != null and from.distance_squared_to(killer) > 0.01:
-			var ray := PhysicsRayQueryParameters3D.create(from, killer, camera_mask)  # perf-lint: allow alloc once per death, cached in _death_framing
-			hidden = not space.intersect_ray(ray).is_empty()
-	_death_framing[key] = [death, hidden]  # perf-lint: allow alloc once per death, then the cached answer above
-	return hidden
 
 
 ## [param wanted] pulled toward [param pivot] until it is clear of the level, when there

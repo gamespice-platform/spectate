@@ -60,6 +60,11 @@ signal rules_changed
 ## Ticks the freeze camera holds on the killer afterwards. Zero skips it.
 @export_range(0, 100000, 1) var freeze_cam_ticks: int = 192
 
+## The death camera keeps the viewer's own body in frame: it stands back from it (away
+## from the killer) and looks at it, following [member GSSpectatorManager.body_fn] when the
+## game has a ragdoll. Off looks from over the body toward the killer.
+@export var death_cam_on_body: bool = false
+
 ## How far behind a target the chase camera sits.
 @export_range(0.1, 100.0, 0.1, "or_greater") var chase_distance: float = 3.5
 
