@@ -17,7 +17,7 @@ extends "res://examples/spectate_selftest_base.gd"
 ## the refusal is a [code]push_error[/code] because it is a wiring mistake.
 
 const SECTIONS := 14
-const CHECKS := 144
+const CHECKS := 146
 
 
 func _ready() -> void:
