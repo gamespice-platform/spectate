@@ -26,12 +26,9 @@ static func body_view(m: GSSpectatorManager, key: String, v: GSSpectatorView) ->
 	return GSSpectatorBackDirection.looking_from(back, body)
 
 
-## Whether the death camera stands back from the body: when the killer is [param near] it
-## (the eye over the body would be over their head), or when the level stands between the
-## camera and the killer at [param killer] (only with a [member GSSpectatorManager.camera_world]); the camera is
-## [param look] pulled toward [param pivot] until clear, by a sweep that leaves the probe alone.
-## Decided on the first frame of a death and kept for it ([member GSSpectatorManager._death_framing]), so a killer
-## stepping in and out of reach does not cut the camera between two places.
+## Whether the death camera stands back from the body: the killer is [param near] it, or the level hides
+## [param killer] from [param look] pulled toward [param pivot] (only with a [member GSSpectatorManager.camera_world]).
+## Decided once per death, so a killer stepping in and out of reach does not cut the camera.
 static func stands_back(m: GSSpectatorManager, key: String, death: Vector3, pivot: Vector3, look: Vector3, killer: Vector3, near: bool) -> bool:
 	if m._death_framing.has(key):
 		var framed: Array = m._death_framing[key]  # perf-lint: allow untyped_array a [Vector3, bool] pair, read once per frame of a death cam
