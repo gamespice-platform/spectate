@@ -17,7 +17,7 @@ extends "res://examples/spectate_selftest_base.gd"
 ## the refusal is a [code]push_error[/code] because it is a wiring mistake.
 
 const SECTIONS := 14
-const CHECKS := 151
+const CHECKS := 155
 
 
 func _ready() -> void:
@@ -189,6 +189,7 @@ func _test_cameras_in_a_level() -> void:
 
 	await _wall_behind_the_body(m, space)
 	_own_body(m)
+	await _cramped_body(m, space)
 
 	var _again := m.camera_of("ada")
 	_check(m._probes.size() == 2, "one probe per viewer, so two viewers do not ease each other")
@@ -236,6 +237,31 @@ func _own_body(m: GSSpectatorManager) -> void:
 	var flung := died + Vector3(3, 4, 20)
 	m.body_fn = func(_key: String) -> Vector3: return flung
 	_check(_off_view(m.camera_of("cy"), flung) < 1.0, "and follows the ragdoll the game hands it")
+	m.body_fn = Callable()
+	m.rules.death_cam_on_body = false
+
+
+## The body camera where there is no room for it: a corpse under stairs, and one still standing
+## under a low ceiling, whose pivot 1 m up is already through it.
+func _cramped_body(m: GSSpectatorManager, space: PhysicsDirectSpaceState3D) -> void:
+	m.rules.death_cam_on_body = true
+	m.camera_world = get_viewport().world_3d
+	for case: Array in [[0.3, 1.5, "under stairs"], [1.0, 1.9, "standing under a low ceiling"]]:
+		var body := Vector3(-60, case[0], 0)
+		var under: float = case[1]
+		var slab := _box(Vector3(-60, under + 0.2, 0), Vector3(12, 0.4, 12))
+		await get_tree().physics_frame
+		await get_tree().physics_frame
+		m.body_fn = func(_key: String) -> Vector3: return body
+		m.on_death("cy", Vector3(-60, 0, float(case[0])), "bob", 0)
+		m._probes.erase("cy")
+		var eye := m.camera_of("cy")
+		var off := eye.origin.distance_to(body)
+		_check(off > 1.8 and eye.origin.y < under and not GSCameraProbe.is_inside(space, eye.origin, 0.15, 1),
+			"a body %s: the camera stands %.2f m off it, under the ceiling (y %.2f)" % [case[2], off, eye.origin.y])
+		_check(_off_view(eye, body) < 1.0, "and frames it")
+		slab.queue_free()
+		await get_tree().physics_frame
 	m.body_fn = Callable()
 	m.rules.death_cam_on_body = false
 

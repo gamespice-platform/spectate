@@ -20,9 +20,14 @@ static func body_view(m: GSSpectatorManager, key: String, v: GSSpectatorView) ->
 		away.y = 0.0
 	away = away.normalized() if away.length_squared() > 0.0001 else Vector3.BACK
 	var pivot := body + Vector3.UP * GSSpectatorManager.DEATH_PIVOT_HEIGHT
-	away = m._back.choose(m.camera_world, m.camera_mask, key, v.death_position, v.death_position + Vector3.UP * GSSpectatorManager.DEATH_PIVOT_HEIGHT,
-			away, GSSpectatorManager.DEATH_BACK_DISTANCE, GSSpectatorManager.DEATH_BACK_HEIGHT)
-	var back := m._clear_of_level(key, pivot, body + away * GSSpectatorManager.DEATH_BACK_DISTANCE + Vector3.UP * GSSpectatorManager.DEATH_BACK_HEIGHT)
+	var offset := away * GSSpectatorManager.DEATH_BACK_DISTANCE + Vector3.UP * GSSpectatorManager.DEATH_BACK_HEIGHT
+	if m.camera_world != null:
+		var space := m.camera_world.direct_space_state  # perf-lint: allow singleton_lookup once a frame, one death camera
+		# The eye is pulled toward the pivot, so the pivot itself must be on the body's side of a ceiling.
+		pivot = body + Vector3.UP * GSCameraProbe.clear_length(space, body, pivot, 0.23, m.camera_mask)  # 0.23: the probe's radius and skin
+		offset = m._back.eye_offset(space, m.camera_mask, key, v.death_position, body, pivot, away,
+				GSSpectatorManager.DEATH_BACK_DISTANCE, GSSpectatorManager.DEATH_BACK_HEIGHT)
+	var back := m._clear_of_level(key, pivot, body + offset)
 	return GSSpectatorBackDirection.looking_from(back, body)
 
 
