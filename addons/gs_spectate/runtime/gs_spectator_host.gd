@@ -42,7 +42,7 @@ var manager: GSSpectatorManager = null
 
 var _stepping: bool = false
 var _preferring: bool = false
-var _seen_dead: Dictionary = {}
+var _seen_dead: Dictionary[String, bool] = {}
 
 
 ## Builds the manager. Call once, after the game's roster exists.
@@ -165,11 +165,9 @@ func advance_client(tick: int) -> void:
 	if manager == null:
 		return
 	manager.advance(tick)
-	var viewers := manager.viewers()
-	if viewers.is_empty():
-		return
 	# Once per tick, not per viewer: a game's roster is usually built fresh on each call.
 	var present := _participants()
+	var viewers := manager.news(present, _seen_dead)
 	for key in viewers:
 		if not present.has(key):
 			manager.stop(key)

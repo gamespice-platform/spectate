@@ -101,6 +101,9 @@ const DEATH_BACK_HEIGHT := 1.8
 ## death camera stands back then too, or its eye is above their head looking at their feet.
 const DEATH_NEAR_DISTANCE := 2.0
 
+## The walks over the viewers in gs-sim, when it is installed.
+var native := GSSpectatorNative.new()
+
 var _views: Dictionary = {}
 var _probes: Dictionary = {}
 ## Per viewer: the death the camera last framed and whether its killer was hidden then.
@@ -167,6 +170,12 @@ func viewers() -> PackedStringArray:
 			out.append(id)
 	out.sort()
 	return out
+
+
+## The viewers [method GSSpectatorHost.advance_client] acts on: gone, newly dead or alive again. Without gs-sim, every viewer.
+func news(present: PackedStringArray, seen_dead: Dictionary[String, bool]) -> PackedStringArray:
+	var walk := native.ready(self)
+	return walk.turns(_views, present, seen_dead) if walk != null else viewers()
 
 
 func forget(key: String) -> void:
@@ -551,8 +560,17 @@ func advance(tick: int) -> void:
 		_wake = _next_wake(tick)
 
 
+## The viewers [method _sweep] looks at: those gs-sim finds work for, or everybody.
+func _due(tick: int) -> Variant:
+	var walk := native.ready(self)
+	return _views.keys() if walk == null else walk.due(_views, participants_fn.call(), tick, native.bits(rules, target_filter))  # perf-lint: allow dynamic_call one ask of the roster a sweep
+
+
 ## The next tick with work: the first timed camera to run out, and [member recheck_ticks] at the latest.
 func _next_wake(tick: int) -> int:
+	var walk := native.ready(self)
+	if walk != null:
+		return walk.wake(_views, tick, recheck_ticks)
 	if recheck_ticks <= 0:
 		return tick
 	var next := tick + recheck_ticks
@@ -565,7 +583,7 @@ func _next_wake(tick: int) -> int:
 
 ## Runs out the timed cameras and moves every viewer whose target may not be watched any more.
 func _sweep(tick: int) -> void:
-	for id: Variant in _views.keys():
+	for id: Variant in _due(tick):
 		var v: GSSpectatorView = _views[id]
 		if not v.is_watching():
 			continue

@@ -16,8 +16,8 @@ extends "res://examples/spectate_selftest_base.gd"
 ## a mirror". The last section asserts that a mirror REFUSES to start the death chain, and
 ## the refusal is a [code]push_error[/code] because it is a wiring mistake.
 
-const SECTIONS := 14
-const CHECKS := 155
+const SECTIONS := 15
+const CHECKS := 157
 
 
 func _ready() -> void:
@@ -43,6 +43,7 @@ func _run() -> void:
 	_test_recheck()
 	_test_host()
 	_test_host_subclass()
+	_test_native_walks()
 
 	_line("")
 	_line("%d sections, %d passed, %d failed" % [_section_count, _passed, _failed])
@@ -656,3 +657,77 @@ func _host_taps(h: _Host) -> void:
 	var spectating_line := h.line_for("a")
 	GSPlatform.touch_override = tp
 	_check(spectating_line.contains("tap: next") and not spectating_line.contains("click"), "line_for says tap: next on touch while watching")
+
+
+## The same seeded matches with gs-sim's walks and with the script's: every signal and every view must match.
+func _test_native_walks() -> void:
+	_section("gs-sim's walks")
+	var had := GSSpectatorNative.enabled
+	_line("  gs-sim: %s" % ("installed" if ClassDB.class_exists(GSSpectatorNative.CLASS) else "not installed, both runs walk in script"))
+	GSSpectatorNative.enabled = false
+	var script := _play_matches()
+	GSSpectatorNative.enabled = true
+	var native := _play_matches()
+	GSSpectatorNative.enabled = had
+	_check(script.size() > 200, "the seeded matches had events to compare (%d)" % script.size())
+	_check(script == native, "gs-sim's walks and the script's give the same events")
+
+
+func _play_matches() -> PackedStringArray:
+	var out := PackedStringArray()
+	for seed_value in 12:
+		var rng := RandomNumberGenerator.new()
+		rng.seed = seed_value
+		_play_match(rng, seed_value, out)
+	return out
+
+
+## One match of deaths, spawns, leavers and rule changes, and what its manager said, into [param out].
+func _play_match(rng: RandomNumberGenerator, which: int, out: PackedStringArray) -> void:
+	var host := _MatchHost.new()
+	for i in 12:
+		host.alive[str(i + 1)] = true
+		host.sides[str(i + 1)] = i % 3
+	var alive := host.alive
+	add_child(host)
+	host.setup()
+	var m := host.manager
+	m.recheck_ticks = [0, 4, 16][which % 3]
+	m.rules.force_camera = which % 2
+	m.rules.allow_unassigned = which % 4 != 3
+	m.rules.cycle_includes_dead = which % 5 == 4
+	if which % 6 == 5:
+		m.target_filter = func(_key: String, target: String) -> bool: return target != "3"
+	m.view_changed.connect(func(k: String, mode: int, t: String) -> void: out.append("v %s %d %s" % [k, mode, t]))
+	m.retargeted.connect(func(k: String, a: String, b: String, why: StringName) -> void: out.append("r %s %s %s %s" % [k, a, b, why]))
+	m.timed_out.connect(func(k: String, mode: int) -> void: out.append("t %s %d" % [k, mode]))
+	for tick in 400:
+		if rng.randf() < 0.2:
+			var key := str(rng.randi_range(1, 12))
+			if alive.has(key):
+				alive[key] = not alive[key]
+				if not alive[key]:
+					host.death(key, Vector3.ZERO, str(rng.randi_range(1, 12)), tick)
+		if rng.randf() < 0.01:
+			alive.erase(str(rng.randi_range(1, 12)))
+		if rng.randf() < 0.01:
+			m.rules.allow_roaming = not m.rules.allow_roaming
+		if rng.randf() < 0.05:
+			m.set_mode(str(rng.randi_range(1, 12)), GSSpectatorView.Mode.ROAMING)
+		host.advance_client(tick)
+		out.append("%d %s" % [tick, ",".join(m.viewers())])
+	host.free()
+
+
+class _MatchHost extends GSSpectatorHost:
+	var alive: Dictionary = {}
+	var sides: Dictionary = {}
+
+	func _participants() -> PackedStringArray:
+		return PackedStringArray(alive.keys())
+
+	func _team_of(key: String) -> int:
+		return sides.get(key, 0)
+
+	func _is_alive(key: String) -> bool:
+		return alive.get(key, false)
