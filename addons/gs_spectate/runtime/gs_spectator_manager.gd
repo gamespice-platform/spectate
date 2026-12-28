@@ -26,9 +26,8 @@ extends Node
 ##
 ## [b]It does read the level, when asked to.[/b] With [member camera_world] set, the two
 ## modes whose camera is somewhere nobody stands (behind a target, above a body) are pulled
-## in front of whatever is between them and their pivot, through GameSpice Core's
-## [GSCameraProbe]: one per viewer, so two viewers asked for in one frame do not ease each
-## other's cameras. Without it the death camera of somebody killed against a wall was a
+## in front of whatever is between them and their pivot, each viewer with an ease of their
+## own, so two asked for in one frame do not ease each other's cameras. Without it the death camera of somebody killed against a wall was a
 ## frame of that wall (the first play test, 2026-10-11).
 ##
 ## [b]The interesting half is not the camera.[/b] Almost everything here exists because
@@ -87,37 +86,16 @@ var camera_world: World3D = null
 ## Layers the chase and death cameras stop against: the level, not the players.
 var camera_mask: int = 1
 
-const DeathCam := preload("gs_spectator_death_cam.gd")
-## Metres above where somebody fell that the death camera's pivot is: a point inside where
-## their body was, so clear of the level, from which the camera is pulled in.
-const DEATH_PIVOT_HEIGHT := 1.0
-
-## How far back from the body, and how high, the death camera stands when the killer is
-## behind the level from where it would look, or standing over the body ([method _stand_back]).
-const DEATH_BACK_DISTANCE := 2.5
-const DEATH_BACK_HEIGHT := 1.8
-
-## Metres (across the floor) within which a killer counts as standing over the body: the
-## death camera stands back then too, or its eye is above their head looking at their feet.
-const DEATH_NEAR_DISTANCE := 2.0
-
 ## The walks over the viewers in gs-sim, when it is installed.
 var native := GSSpectatorNative.new()
 
 var _views: Dictionary = {}
-var _probes: Dictionary = {}
-## Per viewer: the death the camera last framed and whether its killer was hidden then.
-## Decided once a death, so a killer walking in and out of a doorway does not cut the
-## camera between two places for the whole of the death cam.
-var _death_framing: Dictionary = {}
-## Which way the stand-back goes, chosen once a death.
-var _back := GSSpectatorBackDirection.new()
+## gs-sim's [code]GSSimSpectateCamera[/code]: where each viewer's camera is, and what it keeps between frames. Null without it.
+var _camera: Object = GSSpectatorNative.make(&"GSSimSpectateCamera")
 var _tick: int = 0
 ## The next tick [method advance] has work on, and the last it did it on (a tick before that is a clock that restarted).
 var _wake: int = 0
 var _swept: int = 0
-## Whether the last [method _pose_of] found a pose (it returns a transform, not a pair).
-var _pose_found: bool = false
 
 
 func _init() -> void:
@@ -180,9 +158,8 @@ func news(present: PackedStringArray, seen_dead: Dictionary[String, bool]) -> Pa
 
 func forget(key: String) -> void:
 	_views.erase(key)
-	_probes.erase(key)
-	_death_framing.erase(key)
-	_back.forget(key)
+	if _camera != null:
+		_camera.forget(key)
 
 
 ## Whether a viewer is allowed to watch anybody at all, and why not when they are not.
@@ -428,9 +405,8 @@ func on_death(
 	v.death_position = where
 	v.killer = by
 	# A death is a cut: eased from the last camera, the death camera slid in from wherever that was.
-	var probe: GSCameraProbe = _probes.get(key, null)
-	if probe != null:
-		probe.reset()
+	if _camera != null:
+		_camera.reset(key)
 
 	if not authoritative:
 		# Refused, and loudly. A mirror's [method advance] runs no timers, so a chain
@@ -537,7 +513,7 @@ func advance(tick: int) -> void:
 
 	# Recorded on a mirror too, and before the mirror returns. The camera is computed on
 	# the machine that draws it, from the poses that machine has, and with a delay
-	# [method _pose_of] samples this ring and nothing else — so a mirror that recorded
+	# [method camera_of] samples this ring and nothing else — so a mirror that recorded
 	# nothing drew every followed camera at identity the moment a server turned the delay
 	# on. What the mirror records is the delay's DISPLAY; its integrity is still the
 	# server's, because a client that is sent live positions has them whatever its camera
@@ -560,53 +536,41 @@ func advance(tick: int) -> void:
 		_wake = _next_wake(tick)
 
 
-## The viewers [method _sweep] looks at: those gs-sim finds work for.
-func _due(tick: int) -> PackedStringArray:
-	var walk := native.ready(self)
-	return walk.due(_views, _present(), tick, native.bits(rules, target_filter)) if walk != null else PackedStringArray()  # perf-lint: allow dynamic_call (gs-sim is asked by name)
-
-
 ## The next tick with work: the first timed camera to run out, and [member recheck_ticks] at the latest.
 func _next_wake(tick: int) -> int:
 	var walk := native.ready(self)
 	return walk.wake(_views, tick, recheck_ticks) if walk != null else tick + 1  # perf-lint: allow dynamic_call (gs-sim is asked by name)
 
 
-## Runs out the timed cameras and moves every viewer whose target may not be watched any more.
+## Applies what gs-sim finds on this tick: timed cameras that ran out, and viewers whose camera or target the rules no
+## longer allow. A timed camera is the server's own choice and is left alone until it runs out: the freeze camera shows
+## the killer, on the other team, exactly the target `force_camera 1` forbids.
 func _sweep(tick: int) -> void:
-	for id in _due(tick):
-		var v: GSSpectatorView = _views[id]
-		if not v.is_watching():
-			continue
-
-		if v.is_timed() and tick >= v.until_tick:
-			var was := v.mode
-			if was == GSSpectatorView.Mode.DEATH_CAM:
-				_after_death_cam(v, tick)
-			else:
-				_hand_over(v)
-			timed_out.emit(v.key, int(was))  # perf-lint: allow emit_in_loop one viewer's camera ran out, rare per tick
-			continue
-
-		if not rules.auto_retarget:
-			continue
-		if v.is_timed():
-			# The server's own choice, which hands over when it runs out. The freeze camera shows the killer,
-			# on the other team: exactly the target `force_camera 1` forbids, so the policy must not touch it.
-			continue
-		if v.mode == GSSpectatorView.Mode.ROAMING and not rules.roaming_permitted():
-			# An operator turned roaming off (or restricted the camera) while somebody was
-			# out in the level; they go back onto a player rather than keep a camera the
-			# server no longer allows.
-			_retarget(v, &"roaming_off")
-			continue
-		if not v.follows_target() or v.target == "":
-			continue
-		if may_watch(v.key, v.target).ok:
-			continue
-		# A spectator whose target disconnects or dies is looking at nothing, with no
-		# input that obviously fixes it, and reports it as the game freezing.
-		_retarget(v, &"unavailable")
+	var walk := native.ready(self)
+	if walk == null:
+		return
+	var due: Dictionary = walk.due(_views, _present(), tick, native.bits(rules), target_filter)
+	for id: String in due:
+		var v: GSSpectatorView = _views.get(id, null)
+		if v == null or not v.is_watching():
+			continue  # A handler of an earlier one stopped or dropped it.
+		match int(due[id]):
+			1:
+				var was := v.mode
+				if was == GSSpectatorView.Mode.DEATH_CAM:
+					_after_death_cam(v, tick)
+				else:
+					_hand_over(v)
+				timed_out.emit(v.key, int(was))  # perf-lint: allow emit_in_loop one viewer's camera ran out, rare per tick
+			2:
+				# An operator turned roaming off (or restricted the camera) while somebody was
+				# out in the level; they go back onto a player rather than keep a camera the
+				# server no longer allows.
+				_retarget(v, &"roaming_off")
+			3:
+				# A spectator whose target disconnects or dies is looking at nothing, with no
+				# input that obviously fixes it, and reports it as the game freezing.
+				_retarget(v, &"unavailable")
 
 
 ## Who can be watched, by the game's hook.
@@ -621,83 +585,11 @@ func _present() -> PackedStringArray:
 ## Returns a [Transform3D] and touches nothing. A game assigns it to its own rig, which
 ## is the only arrangement that works for a 3D camera, a 2D one and a replay viewer at
 ## the same time.
+##
+## gs-sim works it out whole, asking [member pose_fn] and [member body_fn] itself; identity without it, for somebody
+## who watches nothing, and for a target nobody has a pose of.
 func camera_of(key: String) -> Transform3D:
-	var v: GSSpectatorView = _views.get(key, null)
-	if v == null or not v.is_watching():
-		return Transform3D.IDENTITY
-
-	match v.mode:
-		GSSpectatorView.Mode.ROAMING:
-			return Transform3D(v.free_basis, v.free_position)
-
-		GSSpectatorView.Mode.FIXED:
-			if fixed_cameras.is_empty():
-				return Transform3D.IDENTITY
-			return fixed_cameras[posmod(v.fixed_index, fixed_cameras.size())]
-
-		GSSpectatorView.Mode.DEATH_CAM:
-			if rules.death_cam_on_body:
-				return DeathCam.body_view(self, key, v)
-			# Fixed on where they fell, looking at whoever did it. A death camera that
-			# follows a corpse goes into the floor with it.
-			var look := v.death_position + Vector3.UP * 2.0
-			var at := v.death_position
-			var killer_found := false
-			if v.killer != "":
-				var killer_pose := _pose_of(v.killer)
-				killer_found = _pose_found
-				if killer_found:
-					at = killer_pose.origin
-			var pivot := v.death_position + Vector3.UP * DEATH_PIVOT_HEIGHT
-			# A killer standing over the body is the other half: the eye 2 m up is above
-			# their head, looking down at their feet (the footage's point-blank deaths), so
-			# the camera stands back then too.
-			var flat := Vector2(at.x - v.death_position.x, at.z - v.death_position.z)
-			var near := killer_found and flat.length_squared() < DEATH_NEAR_DISTANCE * DEATH_NEAR_DISTANCE
-			if v.killer != "" and DeathCam.stands_back(self, key, v.death_position, pivot, look, at, near):
-				# A killer behind a wall is a frame of the wall, so the camera stands back on the open side and looks at
-				# the body. Only this point goes through the viewer's probe: one eased toward two places a frame stays at the nearer.
-				var away := v.death_position - at
-				away.y = 0.0
-				away = away.normalized() if away.length_squared() > 0.0001 else Vector3.BACK
-				# Away from the killer is the first choice, not the only one: a body against a
-				# wall on that side pulled the eye to the wall and looked at its face.
-				away = _back.choose(camera_world, camera_mask, key, v.death_position, pivot, away, DEATH_BACK_DISTANCE, DEATH_BACK_HEIGHT)
-				var back := _clear_of_level(key, pivot, v.death_position + away * DEATH_BACK_DISTANCE + Vector3.UP * DEATH_BACK_HEIGHT)
-				return GSSpectatorBackDirection.looking_from(back, v.death_position + Vector3.UP * 0.5)
-			look = _clear_of_level(key, pivot, look)
-			return GSSpectatorBackDirection.looking_from(look, at)
-
-		GSSpectatorView.Mode.FIRST_PERSON, GSSpectatorView.Mode.FREEZE_CAM:
-			var got := _pose_of(v.target)
-			if not _pose_found:
-				return Transform3D.IDENTITY
-			return got
-
-		GSSpectatorView.Mode.CHASE:
-			var pose := _pose_of(v.target)
-			if not _pose_found:
-				return Transform3D.IDENTITY
-			var back := pose.basis.z.normalized() * rules.chase_distance
-			var up := Vector3.UP * rules.chase_height
-			return Transform3D(pose.basis, _clear_of_level(key, pose.origin, pose.origin + back + up))
-
-		_:
-			return Transform3D.IDENTITY
-
-
-## [param wanted] pulled toward [param pivot] until it is clear of the level, when there
-## is a [member camera_world]; [param wanted] itself otherwise.
-func _clear_of_level(key: String, pivot: Vector3, wanted: Vector3) -> Vector3:
-	if camera_world == null:
-		return wanted
-	var probe: GSCameraProbe = _probes.get(key, null)
-	if probe == null:
-		probe = GSCameraProbe.new(camera_world, camera_mask)
-		_probes[key] = probe
-	probe.world = camera_world
-	probe.collision_mask = camera_mask
-	return probe.clip_view(pivot, Transform3D(Basis.IDENTITY, wanted)).origin
+	return _camera.camera(self, key) if _camera != null else Transform3D.IDENTITY
 
 
 ## The same answer for a game on the XZ plane: a position and a facing angle.
@@ -705,21 +597,6 @@ func camera_2d_of(key: String) -> Array:
 	var t := camera_of(key)
 	var forward := -t.basis.z
 	return [Vector2(t.origin.x, t.origin.z), atan2(forward.x, forward.z)]
-
-
-## A pose, through the delay if there is one; [member _pose_found] says whether there was one.
-func _pose_of(key: String) -> Transform3D:
-	_pose_found = false
-	if key == "":
-		return Transform3D.IDENTITY
-	if rules.delay_ticks > 0:
-		var sampled := history.sample_pose(_tick, rules.delay_ticks, key)
-		_pose_found = history.found
-		return sampled
-	if not pose_fn.is_valid():
-		return Transform3D.IDENTITY
-	_pose_found = true
-	return pose_fn.call(key) as Transform3D  # perf-lint: allow dynamic_call the game's pose hook
 
 
 ## Move a roaming camera. The game feeds this from its own input sampler, because what

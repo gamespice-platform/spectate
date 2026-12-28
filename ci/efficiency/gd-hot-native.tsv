@@ -53,7 +53,6 @@ addons/gs_spectate/runtime/gs_spectator_host.gd::watching::hot_gdscript	3
 addons/gs_spectate/runtime/gs_spectator_manager.gd::_due::hot_gdscript	2
 addons/gs_spectate/runtime/gs_spectator_manager.gd::_exists::hot_gdscript	3
 addons/gs_spectate/runtime/gs_spectator_manager.gd::_next_wake::hot_gdscript	11
-addons/gs_spectate/runtime/gs_spectator_manager.gd::_pose_of::hot_gdscript	11
 addons/gs_spectate/runtime/gs_spectator_manager.gd::_sweep::hot_gdscript	24
 addons/gs_spectate/runtime/gs_spectator_manager.gd::advance::hot_gdscript	12
 addons/gs_spectate/runtime/gs_spectator_manager.gd::camera_2d_of::hot_gdscript	3

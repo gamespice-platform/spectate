@@ -193,7 +193,7 @@ func _test_cameras_in_a_level() -> void:
 	await _cramped_body(m, space)
 
 	var _again := m.camera_of("ada")
-	_check(m._probes.size() == 2, "one probe per viewer, so two viewers do not ease each other")
+	_check(m._camera.viewers() == 2, "one camera state per viewer, so two viewers do not ease each other")
 
 	wall.queue_free()
 	roof.queue_free()
@@ -255,7 +255,7 @@ func _cramped_body(m: GSSpectatorManager, space: PhysicsDirectSpaceState3D) -> v
 		await get_tree().physics_frame
 		m.body_fn = func(_key: String) -> Vector3: return body
 		m.on_death("cy", Vector3(-60, 0, float(case[0])), "bob", 0)
-		m._probes.erase("cy")
+		m._camera.reset("cy")
 		var eye := m.camera_of("cy")
 		var off := eye.origin.distance_to(body)
 		_check(off > 1.8 and eye.origin.y < under and not GSCameraProbe.is_inside(space, eye.origin, 0.15, 1),

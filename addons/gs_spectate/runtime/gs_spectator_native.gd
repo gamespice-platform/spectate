@@ -1,8 +1,8 @@
 class_name GSSpectatorNative
 extends RefCounted
 
-## The walks over the spectators are gs-sim's ([code]GSSimSpectate[/code]): it names the viewers with something to do and
-## [GSSpectatorManager] does it. There is no script walk; without gs-sim one error says so and no view moves by itself.
+## The walks over the spectators are gs-sim's ([code]GSSimSpectate[/code]): it says which viewers something happened to and
+## what, and [GSSpectatorManager] applies it. There is no script walk; without gs-sim one error says so and no view moves by itself.
 
 const CLASS := &"GSSimSpectate"
 
@@ -40,10 +40,10 @@ static func make(cls: StringName) -> Object:
 	return null
 
 
-## [param rules] as [code]GSSimSpectate[/code] takes them. A [param filter] only the script can ask leaves each choice to it.
-static func bits(rules: GSSpectatorRules, filter: Callable) -> int:
+## [param rules] as [code]GSSimSpectate[/code] takes them.
+static func bits(rules: GSSpectatorRules) -> int:
 	return (1 if rules.auto_retarget else 0) | (2 if rules.roaming_permitted() else 0) \
 			| (4 if rules.allow_while_alive else 0) | (8 if rules.allow_while_dead else 0) \
 			| (16 if rules.allow_unassigned else 0) | (32 if rules.cycle_includes_dead else 0) \
 			| (64 if rules.force_camera == 1 else 0) \
-			| (128 if rules.forbids_everything() or filter.is_valid() else 0)
+			| (128 if rules.forbids_everything() else 0)

@@ -1,11 +1,4 @@
 # gd-native-strict
 # Baselines only shrink: scripts/<gate> --update lowers or drops entries and refuses to add.
-addons/gs_spectate/runtime/gs_spectator_back_direction.gd::_search::unported_gdscript	15
-addons/gs_spectate/runtime/gs_spectator_back_direction.gd::_stand_off::unported_gdscript	2
-addons/gs_spectate/runtime/gs_spectator_back_direction.gd::choose::unported_gdscript	19
-addons/gs_spectate/runtime/gs_spectator_back_direction.gd::eye_offset::unported_gdscript	16
-addons/gs_spectate/runtime/gs_spectator_back_direction.gd::looking_from::unported_gdscript	8
-addons/gs_spectate/runtime/gs_spectator_death_cam.gd::body_view::unported_gdscript	24
-addons/gs_spectate/runtime/gs_spectator_death_cam.gd::stands_back::unported_gdscript	15
 addons/gs_spectate/runtime/gs_spectator_native.gd::bits::unported_gdscript	5
 addons/gs_spectate/runtime/gs_spectator_native.gd::ready::unported_gdscript	10
