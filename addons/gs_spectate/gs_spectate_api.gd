@@ -17,5 +17,7 @@ extends RefCounted
 # 5: GSSpectatorManager.view(key, false) reads a view without waking a sleeping advance (recheck_ticks).
 # 6: GSSpectatorRules.death_cam_on_body (off), GSSpectatorManager.body_fn,
 #    GSSpectatorHost._body_of: a death camera that frames the viewer's own body.
-const LEVEL := 6
-const OLDEST := 1
+# 7: gs-sim only: GSSpectatorNative.enabled and GSSpectatorHistory.record_owned are gone;
+#    GSSpectatorHistory.record_from records everybody in one call.
+const LEVEL := 7
+const OLDEST := 7

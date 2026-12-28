@@ -172,10 +172,10 @@ func viewers() -> PackedStringArray:
 	return out
 
 
-## The viewers [method GSSpectatorHost.advance_client] acts on: gone, newly dead or alive again. Without gs-sim, every viewer.
+## The viewers [method GSSpectatorHost.advance_client] acts on: gone, newly dead or alive again. Without gs-sim, none.
 func news(present: PackedStringArray, seen_dead: Dictionary[String, bool]) -> PackedStringArray:
 	var walk := native.ready(self)
-	return walk.turns(_views, present, seen_dead) if walk != null else viewers()
+	return walk.turns(_views, present, seen_dead) if walk != null else PackedStringArray()
 
 
 func forget(key: String) -> void:
@@ -543,7 +543,7 @@ func advance(tick: int) -> void:
 	# server's, because a client that is sent live positions has them whatever its camera
 	# shows. A server that means the delay withholds those positions from a spectator.
 	if rules.delay_ticks > 0:
-		history.record_owned(tick, _poses())
+		history.record_from(tick, _present(), pose_fn)
 
 	if not authoritative:
 		# A mirror is told its view (see [method apply_wire]); the chain and the
@@ -560,30 +560,21 @@ func advance(tick: int) -> void:
 		_wake = _next_wake(tick)
 
 
-## The viewers [method _sweep] looks at: those gs-sim finds work for, or everybody.
-func _due(tick: int) -> Variant:
+## The viewers [method _sweep] looks at: those gs-sim finds work for.
+func _due(tick: int) -> PackedStringArray:
 	var walk := native.ready(self)
-	return _views.keys() if walk == null else walk.due(_views, participants_fn.call(), tick, native.bits(rules, target_filter))  # perf-lint: allow dynamic_call one ask of the roster a sweep
+	return walk.due(_views, _present(), tick, native.bits(rules, target_filter)) if walk != null else PackedStringArray()  # perf-lint: allow dynamic_call (gs-sim is asked by name)
 
 
 ## The next tick with work: the first timed camera to run out, and [member recheck_ticks] at the latest.
 func _next_wake(tick: int) -> int:
 	var walk := native.ready(self)
-	if walk != null:
-		return walk.wake(_views, tick, recheck_ticks)
-	if recheck_ticks <= 0:
-		return tick
-	var next := tick + recheck_ticks
-	for id: Variant in _views:
-		var v: GSSpectatorView = _views[id]
-		if v.is_timed():
-			next = mini(next, v.until_tick)
-	return next
+	return walk.wake(_views, tick, recheck_ticks) if walk != null else tick + 1  # perf-lint: allow dynamic_call (gs-sim is asked by name)
 
 
 ## Runs out the timed cameras and moves every viewer whose target may not be watched any more.
 func _sweep(tick: int) -> void:
-	for id: Variant in _due(tick):
+	for id in _due(tick):
 		var v: GSSpectatorView = _views[id]
 		if not v.is_watching():
 			continue
@@ -618,14 +609,9 @@ func _sweep(tick: int) -> void:
 		_retarget(v, &"unavailable")
 
 
-## This tick's poses, a fresh dictionary the history ring keeps (one per recorded tick is the ring).
-func _poses() -> Dictionary:
-	var out: Dictionary = {}  # perf-lint: allow alloc the ring's frame for this tick, kept by record_owned
-	if not pose_fn.is_valid() or not participants_fn.is_valid():
-		return out
-	for key in (participants_fn.call() as PackedStringArray):  # perf-lint: allow dynamic_call the game's participants hook
-		out[key] = pose_fn.call(key) as Transform3D  # perf-lint: allow dynamic_call the game's pose hook
-	return out
+## Who can be watched, by the game's hook.
+func _present() -> PackedStringArray:
+	return participants_fn.call() if participants_fn.is_valid() else PackedStringArray()  # perf-lint: allow dynamic_call one ask of the roster a tick
 
 
 # --- The camera ------------------------------------------------------------------

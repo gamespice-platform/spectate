@@ -18,16 +18,15 @@ extends RefCounted
 ## Whether the last [method sample_pose] found its key.
 var found: bool = false
 
-## tick -> {key: Transform3D}
-var _frames: Dictionary[int, Dictionary] = {}
-
-var _ticks: PackedInt32Array = PackedInt32Array()
+## gs-sim's [code]GSSimSpectateHistory[/code], which keeps the frames; null without it, and then nothing is found.
+var _ring: Object = null
 
 var _capacity: int = 128
 
 
 func _init(p_capacity: int = 128) -> void:
-	_capacity = maxi(p_capacity, 2)
+	_ring = GSSpectatorNative.make(&"GSSimSpectateHistory")
+	set_capacity(p_capacity)
 
 
 func capacity() -> int:
@@ -36,32 +35,29 @@ func capacity() -> int:
 
 func set_capacity(n: int) -> void:
 	_capacity = maxi(n, 2)
-	_trim()
+	if _ring != null:
+		_ring.set_capacity(_capacity)
 
 
 func size() -> int:
-	return _ticks.size()
+	return _ring.size() if _ring != null else 0
 
 
 func clear() -> void:
-	_frames.clear()
-	_ticks = PackedInt32Array()
+	if _ring != null:
+		_ring.clear()
 
 
 ## Record where everybody is on one tick.
 func record(tick: int, poses: Dictionary) -> void:
-	record_owned(tick, poses.duplicate())  # perf-lint: allow alloc the caller keeps its dictionary; record_owned takes one over
+	if _ring != null:
+		_ring.record(tick, poses)  # perf-lint: allow dynamic_call (gs-sim is asked by name)
 
 
-## [method record] for a dictionary the ring may keep as it is: the caller built it for
-## this tick and never touches it again, so nothing is copied.
-func record_owned(tick: int, poses: Dictionary) -> void:
-	if _frames.has(tick):
-		_frames[tick] = poses
-		return
-	_frames[tick] = poses
-	_ticks.append(tick)
-	_trim()
+## Record [param keys] on one tick, each where [param pose] ([code](key: String) -> Transform3D[/code]) says.
+func record_from(tick: int, keys: PackedStringArray, pose: Callable) -> void:
+	if _ring != null:
+		_ring.record_from(tick, keys, pose)  # perf-lint: allow dynamic_call (gs-sim is asked by name)
 
 
 ## Where somebody was, [param delay] ticks before [param tick].
@@ -77,47 +73,12 @@ func sample(tick: int, delay: int, key: String) -> Array:
 
 
 ## [method sample] without the pair: the pose, or [constant Transform3D.IDENTITY] with
-## [member found] false. Allocates nothing, for a camera computed every frame.
+## [member found] false.
 func sample_pose(tick: int, delay: int, key: String) -> Transform3D:
-	found = false
-	if _ticks.is_empty():
-		return Transform3D.IDENTITY
-
-	var want := tick - maxi(delay, 0)
-	var best := -1
-	for t in _ticks:
-		if t <= want and t > best:
-			best = t
-	if best < 0:
-		# Everything we have is newer than the tick asked for, which happens for the
-		# first `delay` ticks of a round. The oldest is the closest to the truth.
-		best = _oldest()
-
-	if not _frames.has(best):
-		return Transform3D.IDENTITY
-	var frame: Dictionary = _frames[best]
-	if not frame.has(key):
-		return Transform3D.IDENTITY
-	found = true
-	return frame[key] as Transform3D
-
-
-func _oldest() -> int:
-	var out := _ticks[0]
-	for t in _ticks:
-		if t < out:
-			out = t
-	return out
-
-
-func _trim() -> void:
-	while _ticks.size() > _capacity:
-		var oldest := _oldest()
-		_frames.erase(oldest)
-		# Ticks are unique (record replaces a repeated one), so this drops exactly the
-		# one entry the old filtered copy dropped, in place.
-		_ticks.remove_at(_ticks.find(oldest))
+	var pose: Variant = _ring.sample(tick, delay, key) if _ring != null else null  # perf-lint: allow dynamic_call (gs-sim is asked by name)
+	found = pose != null
+	return pose if found else Transform3D.IDENTITY
 
 
 func describe() -> Dictionary:
-	return {"frames": _ticks.size(), "capacity": _capacity}
+	return {"frames": size(), "capacity": _capacity}

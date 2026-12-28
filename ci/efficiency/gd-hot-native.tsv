@@ -1,7 +1,5 @@
 # gd-native
 # Baselines only shrink: scripts/<gate> --update lowers or drops entries and refuses to add.
-addons/gs_spectate/core/gs_spectator_history.gd::_oldest::hot_gdscript	5
-addons/gs_spectate/core/gs_spectator_history.gd::_trim::hot_gdscript	4
 addons/gs_spectate/core/gs_spectator_history.gd::capacity::hot_gdscript	1
 addons/gs_spectate/core/gs_spectator_history.gd::record::hot_gdscript	1
 addons/gs_spectate/core/gs_spectator_history.gd::record_owned::hot_gdscript	6
@@ -56,7 +54,6 @@ addons/gs_spectate/runtime/gs_spectator_manager.gd::_due::hot_gdscript	2
 addons/gs_spectate/runtime/gs_spectator_manager.gd::_exists::hot_gdscript	3
 addons/gs_spectate/runtime/gs_spectator_manager.gd::_next_wake::hot_gdscript	11
 addons/gs_spectate/runtime/gs_spectator_manager.gd::_pose_of::hot_gdscript	11
-addons/gs_spectate/runtime/gs_spectator_manager.gd::_poses::hot_gdscript	6
 addons/gs_spectate/runtime/gs_spectator_manager.gd::_sweep::hot_gdscript	24
 addons/gs_spectate/runtime/gs_spectator_manager.gd::advance::hot_gdscript	12
 addons/gs_spectate/runtime/gs_spectator_manager.gd::camera_2d_of::hot_gdscript	3

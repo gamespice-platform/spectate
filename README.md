@@ -26,7 +26,7 @@ A dead player gets a short death cam where they fell, a freeze cam on their kill
 1. Get [Godot 4.7](https://godotengine.org/download).
 2. Either use [GameSpice Bootstrap](https://github.com/gamespice-platform/bootstrap), which clones every project and links the addons, or copy `addons/gs_spectate/` and [GameSpice Core](https://github.com/gamespice-platform/core)'s `addons/gs_core/` into your project and enable gs-spectate in *Project > Project Settings > Plugins*.
 
-GameSpice Core is the only dependency.
+GameSpice Core is the only addon it needs, and [GameSpice Sim](https://github.com/gamemann/gs-sim) must be installed: the spectator tick and the delayed view run in it.
 
 ```bash
 git clone https://github.com/gamespice-platform/spectate

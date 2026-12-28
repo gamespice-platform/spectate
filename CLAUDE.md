@@ -4,7 +4,7 @@ Who is watching whom, what the server lets them watch, and where the camera is: 
 
 Read the family [CLAUDE.md](../../CLAUDE.md) first.
 
-**The distributable is `addons/gs_spectate/`.** It requires [GameSpice Core](../gs-core) and [GameSpice Camera](../gs-camera) (`ln -s ../../gs-camera/addons/gs_camera addons/gs_camera`, gitignored; only `GSSpectatorFreeCam` names it, as a forwarder to `GSCameraFreeLook`; copy `addons/gs_camera` next to `addons/gs_core`). gs-team's `GSTeamSpectate` drives a `GSSpectatorManager` without naming it.
+**The distributable is `addons/gs_spectate/`.** It requires [GameSpice Core](../gs-core) and [GameSpice Camera](../gs-camera) (`ln -s ../../gs-camera/addons/gs_camera addons/gs_camera`, gitignored; only `GSSpectatorFreeCam` names it, as a forwarder to `GSCameraFreeLook`; copy `addons/gs_camera` next to `addons/gs_core`). gs-team's `GSTeamSpectate` drives a `GSSpectatorManager` without naming it. GameSpice Sim must be installed: the per-tick walks and the pose ring are Rust only.
 
 ## Read before
 

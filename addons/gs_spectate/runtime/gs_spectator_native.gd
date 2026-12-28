@@ -1,13 +1,10 @@
 class_name GSSpectatorNative
 extends RefCounted
 
-## The walks over the spectators, in gs-sim ([code]GSSimSpectate[/code]) when it is installed: it names the viewers with
-## something to do and [GSSpectatorManager] does it. gs-sim is optional and found by name; without it the script walks.
+## The walks over the spectators are gs-sim's ([code]GSSimSpectate[/code]): it names the viewers with something to do and
+## [GSSpectatorManager] does it. There is no script walk; without gs-sim one error says so and no view moves by itself.
 
 const CLASS := &"GSSimSpectate"
-
-## False walks in script.
-static var enabled := true
 
 ## [code]() -> Variant[/code]: the game's players, int id to an object whose [code]health.alive[/code] is what
 ## [code]alive_fn[/code] answers. gs-sim then reads them without a call a player. Unset, or null: it asks
@@ -19,21 +16,28 @@ var players_fn: Callable = Callable()
 var plain_fn: Callable = Callable()
 
 var _walk: Object = null
-var _missing := false
+static var _told := false
 
 
-## The native walk, or null for the script's.
+## The walk, or null (told once) without gs-sim.
 func ready(manager: GSSpectatorManager) -> Object:
-	if _missing or not enabled or not manager.participants_fn.is_valid():
-		return null
 	if _walk == null:
-		if not ClassDB.class_exists(CLASS):
-			_missing = true
+		_walk = make(CLASS)
+		if _walk == null:
 			return null
-		_walk = ClassDB.instantiate(CLASS)
 	var players: Variant = players_fn.call() if players_fn.is_valid() else null
 	_walk.setup(manager.alive_fn, manager.team_fn, players, plain_fn)
 	return _walk
+
+
+## A new [param cls] of gs-sim's, or null, told once.
+static func make(cls: StringName) -> Object:
+	if ClassDB.class_exists(cls):
+		return ClassDB.instantiate(cls)
+	if not _told:
+		_told = true
+		push_error("gs-spectate needs GameSpice Sim (%s): spectators are not moved and there is no delay" % cls)
+	return null
 
 
 ## [param rules] as [code]GSSimSpectate[/code] takes them. A [param filter] only the script can ask leaves each choice to it.
