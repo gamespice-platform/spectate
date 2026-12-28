@@ -1,0 +1,3 @@
+# The released addons this release branch is checked with (gs-ci scripts/resolve-deps.sh).
+gs-camera	v0.2.2
+gs-core	v0.1.84
