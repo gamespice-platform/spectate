@@ -16,28 +16,17 @@ var players_fn: Callable = Callable()
 var plain_fn: Callable = Callable()
 
 var _walk: Object = null
-static var _told := false
 
 
 ## The walk, or null (told once) without gs-sim.
 func ready(manager: GSSpectatorManager) -> Object:
 	if _walk == null:
-		_walk = make(CLASS)
+		_walk = GSNativeHooks.make(CLASS, "spectators are not moved and there is no delay")
 		if _walk == null:
 			return null
 	var players: Variant = players_fn.call() if players_fn.is_valid() else null
 	_walk.setup(manager.alive_fn, manager.team_fn, players, plain_fn)
 	return _walk
-
-
-## A new [param cls] of gs-sim's, or null, told once.
-static func make(cls: StringName) -> Object:
-	if ClassDB.class_exists(cls):
-		return ClassDB.instantiate(cls)
-	if not _told:
-		_told = true
-		push_error("gs-spectate needs GameSpice Sim (%s): spectators are not moved and there is no delay" % cls)
-	return null
 
 
 ## [param rules] as [code]GSSimSpectate[/code] takes them.

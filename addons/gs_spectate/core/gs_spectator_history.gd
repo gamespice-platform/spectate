@@ -25,7 +25,7 @@ var _capacity: int = 128
 
 
 func _init(p_capacity: int = 128) -> void:
-	_ring = GSSpectatorNative.make(&"GSSimSpectateHistory")
+	_ring = GSNativeHooks.make(&"GSSimSpectateHistory", "spectators are not moved and there is no delay")
 	set_capacity(p_capacity)
 
 
@@ -33,6 +33,7 @@ func capacity() -> int:
 	return _capacity
 
 
+# native-twin: GSSimSpectateHistory.set_capacity
 func set_capacity(n: int) -> void:
 	_capacity = maxi(n, 2)
 	if _ring != null:
@@ -49,12 +50,14 @@ func clear() -> void:
 
 
 ## Record where everybody is on one tick.
+# native-twin: GSSimSpectateHistory.record
 func record(tick: int, poses: Dictionary) -> void:
 	if _ring != null:
 		_ring.record(tick, poses)  # perf-lint: allow dynamic_call (gs-sim is asked by name)
 
 
 ## Record [param keys] on one tick, each where [param pose] ([code](key: String) -> Transform3D[/code]) says.
+# native-twin: GSSimSpectateHistory.record_from
 func record_from(tick: int, keys: PackedStringArray, pose: Callable) -> void:
 	if _ring != null:
 		_ring.record_from(tick, keys, pose)  # perf-lint: allow dynamic_call (gs-sim is asked by name)

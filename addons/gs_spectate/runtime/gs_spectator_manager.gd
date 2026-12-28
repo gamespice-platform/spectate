@@ -91,7 +91,7 @@ var native := GSSpectatorNative.new()
 
 var _views: Dictionary = {}
 ## gs-sim's [code]GSSimSpectateCamera[/code]: where each viewer's camera is, and what it keeps between frames. Null without it.
-var _camera: Object = GSSpectatorNative.make(&"GSSimSpectateCamera")
+var _camera: Object = GSNativeHooks.make(&"GSSimSpectateCamera", "spectators are not moved and there is no delay")
 var _tick: int = 0
 ## The next tick [method advance] has work on, and the last it did it on (a tick before that is a clock that restarted).
 var _wake: int = 0
@@ -519,7 +519,7 @@ func advance(tick: int) -> void:
 	# server's, because a client that is sent live positions has them whatever its camera
 	# shows. A server that means the delay withholds those positions from a spectator.
 	if rules.delay_ticks > 0:
-		history.record_from(tick, _present(), pose_fn)
+		history.record_from(tick, participants_fn.call() if participants_fn.is_valid() else PackedStringArray(), pose_fn)  # perf-lint: allow dynamic_call one ask of the roster a tick
 
 	if not authoritative:
 		# A mirror is told its view (see [method apply_wire]); the chain and the
@@ -549,7 +549,7 @@ func _sweep(tick: int) -> void:
 	var walk := native.ready(self)
 	if walk == null:
 		return
-	var due: Dictionary = walk.due(_views, _present(), tick, native.bits(rules), target_filter)
+	var due: Dictionary[String, int] = walk.due(_views, participants_fn.call() if participants_fn.is_valid() else PackedStringArray(), tick, native.bits(rules), target_filter)  # perf-lint: allow dynamic_call one ask of the roster a sweep
 	for id: String in due:
 		var v: GSSpectatorView = _views.get(id, null)
 		if v == null or not v.is_watching():
@@ -571,11 +571,6 @@ func _sweep(tick: int) -> void:
 				# A spectator whose target disconnects or dies is looking at nothing, with no
 				# input that obviously fixes it, and reports it as the game freezing.
 				_retarget(v, &"unavailable")
-
-
-## Who can be watched, by the game's hook.
-func _present() -> PackedStringArray:
-	return participants_fn.call() if participants_fn.is_valid() else PackedStringArray()  # perf-lint: allow dynamic_call one ask of the roster a tick
 
 
 # --- The camera ------------------------------------------------------------------
