@@ -1,3 +1,5 @@
+<p align="right"><a href="../README.md">← Back to README</a></p>
+
 # GameSpice Spectate history
 
 Kept because each could come back. The live rules are in [design.md](design.md).
