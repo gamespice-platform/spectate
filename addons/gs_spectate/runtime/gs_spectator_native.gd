@@ -1,8 +1,8 @@
 class_name GSSpectatorNative
 extends RefCounted
 
-## The walks over the spectators are gs-sim's ([code]GSSimSpectate[/code]): it says which viewers something happened to and
-## what, and [GSSpectatorManager] applies it. There is no script walk; without gs-sim one error says so and no view moves by itself.
+## The tick over the spectators is gs-sim's ([code]GSSimSpectate[/code]), whole: it finds the viewers something happened to and
+## calls [GSSpectatorManager] for those. There is no script walk; without gs-sim one error says so and no view moves by itself.
 
 const CLASS := &"GSSimSpectate"
 
@@ -19,17 +19,13 @@ var _walk: Object = null
 
 
 ## The walk, or null (told once) without gs-sim.
-func ready(manager: GSSpectatorManager) -> Object:
+func ready() -> Object:
 	if _walk == null:
 		_walk = GSNativeHooks.make(CLASS, "spectators are not moved and there is no delay")
-		if _walk == null:
-			return null
-	var players: Variant = players_fn.call() if players_fn.is_valid() else null
-	_walk.setup(manager.alive_fn, manager.team_fn, players, plain_fn)
 	return _walk
 
 
-## [param rules] as [code]GSSimSpectate[/code] takes them.
+## [param rules] as [code]GSSimSpectate[/code] takes them; it asks once a sweep.
 static func bits(rules: GSSpectatorRules) -> int:
 	return (1 if rules.auto_retarget else 0) | (2 if rules.roaming_permitted() else 0) \
 			| (4 if rules.allow_while_alive else 0) | (8 if rules.allow_while_dead else 0) \

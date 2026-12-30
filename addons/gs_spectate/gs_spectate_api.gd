@@ -19,5 +19,6 @@ extends RefCounted
 #    GSSpectatorHost._body_of: a death camera that frames the viewer's own body.
 # 7: gs-sim only: GSSpectatorNative.enabled and GSSpectatorHistory.record_owned are gone;
 #    GSSpectatorHistory.record_from records everybody in one call.
-const LEVEL := 7
-const OLDEST := 7
+# 8: GSSpectatorManager.news is gone: a tick is gs-sim's GSSimSpectate.advance and client_step (needs GameSpice Sim API 327).
+const LEVEL := 8
+const OLDEST := 8

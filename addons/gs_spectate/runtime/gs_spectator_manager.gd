@@ -86,7 +86,7 @@ var camera_world: World3D = null
 ## Layers the chase and death cameras stop against: the level, not the players.
 var camera_mask: int = 1
 
-## The walks over the viewers in gs-sim, when it is installed.
+## The tick over the viewers, in gs-sim.
 var native := GSSpectatorNative.new()
 
 var _views: Dictionary = {}
@@ -148,12 +148,6 @@ func viewers() -> PackedStringArray:
 			out.append(id)
 	out.sort()
 	return out
-
-
-## The viewers [method GSSpectatorHost.advance_client] acts on: gone, newly dead or alive again. Without gs-sim, none.
-func news(present: PackedStringArray, seen_dead: Dictionary[String, bool]) -> PackedStringArray:
-	var walk := native.ready(self)
-	return walk.turns(_views, present, seen_dead) if walk != null else PackedStringArray()
 
 
 func forget(key: String) -> void:
@@ -508,69 +502,15 @@ func _retarget(v: GSSpectatorView, reason: StringName) -> void:
 
 # --- The tick ------------------------------------------------------------------
 
+## gs-sim runs the whole tick, a mirror's too, and calls back only for a viewer something happened to. It reads and writes the
+## members above by name and calls [method _after_death_cam], [method _hand_over] and [method _retarget].
+## A mirror records the delay's history as well, because the camera is computed where it is drawn; the chain and the
+## retargeting are the server's.
+# native-twin: GSSimSpectate.advance
 func advance(tick: int) -> void:
-	_tick = tick
-
-	# Recorded on a mirror too, and before the mirror returns. The camera is computed on
-	# the machine that draws it, from the poses that machine has, and with a delay
-	# [method camera_of] samples this ring and nothing else — so a mirror that recorded
-	# nothing drew every followed camera at identity the moment a server turned the delay
-	# on. What the mirror records is the delay's DISPLAY; its integrity is still the
-	# server's, because a client that is sent live positions has them whatever its camera
-	# shows. A server that means the delay withholds those positions from a spectator.
-	if rules.delay_ticks > 0:
-		history.record_from(tick, participants_fn.call() if participants_fn.is_valid() else PackedStringArray(), pose_fn)  # perf-lint: allow dynamic_call one ask of the roster a tick
-
-	if not authoritative:
-		# A mirror is told its view (see [method apply_wire]); the chain and the
-		# retargeting are the server's decisions, so nothing below runs here.
-		return
-
-	if tick < _wake and tick > _swept:
-		return
-	_wake = tick
-	_sweep(tick)
-	_swept = tick
-	# A handler of what the sweep emitted may have asked for another look.
-	if _wake == tick:
-		_wake = _next_wake(tick)
-
-
-## The next tick with work: the first timed camera to run out, and [member recheck_ticks] at the latest.
-func _next_wake(tick: int) -> int:
-	var walk := native.ready(self)
-	return walk.wake(_views, tick, recheck_ticks) if walk != null else tick + 1  # perf-lint: allow dynamic_call (gs-sim is asked by name)
-
-
-## Applies what gs-sim finds on this tick: timed cameras that ran out, and viewers whose camera or target the rules no
-## longer allow. A timed camera is the server's own choice and is left alone until it runs out: the freeze camera shows
-## the killer, on the other team, exactly the target `force_camera 1` forbids.
-func _sweep(tick: int) -> void:
-	var walk := native.ready(self)
-	if walk == null:
-		return
-	var due: Dictionary[String, int] = walk.due(_views, participants_fn.call() if participants_fn.is_valid() else PackedStringArray(), tick, native.bits(rules), target_filter)  # perf-lint: allow dynamic_call one ask of the roster a sweep
-	for id: String in due:
-		var v: GSSpectatorView = _views.get(id, null)
-		if v == null or not v.is_watching():
-			continue  # A handler of an earlier one stopped or dropped it.
-		match int(due[id]):
-			1:
-				var was := v.mode
-				if was == GSSpectatorView.Mode.DEATH_CAM:
-					_after_death_cam(v, tick)
-				else:
-					_hand_over(v)
-				timed_out.emit(v.key, int(was))  # perf-lint: allow emit_in_loop one viewer's camera ran out, rare per tick
-			2:
-				# An operator turned roaming off (or restricted the camera) while somebody was
-				# out in the level; they go back onto a player rather than keep a camera the
-				# server no longer allows.
-				_retarget(v, &"roaming_off")
-			3:
-				# A spectator whose target disconnects or dies is looking at nothing, with no
-				# input that obviously fixes it, and reports it as the game freezing.
-				_retarget(v, &"unavailable")
+	var walk := native.ready()
+	if walk != null:
+		walk.advance(self, tick)  # perf-lint: allow dynamic_call one call a tick (gs-sim is asked by name)
 
 
 # --- The camera ------------------------------------------------------------------

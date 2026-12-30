@@ -161,25 +161,13 @@ func advance_live() -> void:
 ## A client's tick when nothing emits respawns: a viewer seen dead and then alive is
 ## playing again. "Seen dead" rather than "alive", because a kill can arrive before the
 ## snapshot that says so.
+# native-twin: GSSimSpectate.client_step
 func advance_client(tick: int) -> void:
 	if manager == null:
 		return
-	manager.advance(tick)
-	# Once per tick, not per viewer: a game's roster is usually built fresh on each call.
-	var present := _participants()
-	var viewers := manager.news(present, _seen_dead)
-	for key in viewers:
-		if not present.has(key):
-			manager.stop(key)
-			_seen_dead.erase(key)
-		elif not _is_alive(key):
-			if not _seen_dead.has(key):
-				_seen_dead[key] = true
-				# Whoever watches this one moves on the next tick, not at the end of a sleep.
-				manager.recheck()
-		elif _seen_dead.has(key):
-			_seen_dead.erase(key)
-			manager.on_spawn(key)
+	var walk := manager.native.ready()
+	if walk != null:
+		walk.client_step(manager, tick, _seen_dead)  # perf-lint: allow dynamic_call one call a tick (gs-sim is asked by name)
 
 
 ## Somebody died: starts the death cam chain. [param tick] -1 is [method _current_tick].
