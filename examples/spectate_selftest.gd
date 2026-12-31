@@ -76,13 +76,13 @@ func _test_cameras() -> void:
 	m.rules.allow_roaming = true
 	var _s := m.setup()
 
-	var _w := m.watch("ada", "bob", GSSpectatorView.Mode.FIRST_PERSON)
+	var _w: GSResult = m.watch("ada", "bob", GSSpectatorView.Mode.FIRST_PERSON)
 	_check(
 		m.camera_of("ada").origin.is_equal_approx(Vector3(10, 2, 0)),
 		"first person is the target's eye transform"
 	)
 
-	var _c := m.watch("ada", "bob", GSSpectatorView.Mode.CHASE)
+	var _c: GSResult = m.watch("ada", "bob", GSSpectatorView.Mode.CHASE)
 	var chase := m.camera_of("ada")
 	_check(
 		chase.origin.distance_to(Vector3(10, 2, 0)) > 1.0,
@@ -99,9 +99,9 @@ func _test_cameras() -> void:
 		"and the 2D form is the same camera on the XZ plane"
 	)
 
-	var _r := m.set_mode("ada", GSSpectatorView.Mode.ROAMING)
+	var _r: GSResult = m.set_mode("ada", GSSpectatorView.Mode.ROAMING)
 	_check(m.view("ada").mode == GSSpectatorView.Mode.ROAMING, "roaming is allowed here")
-	var _mv := m.move_free("ada", Vector3(1, 2, 3), Basis.IDENTITY)
+	var _mv: GSResult = m.move_free("ada", Vector3(1, 2, 3), Basis.IDENTITY)
 	_check(
 		m.camera_of("ada").origin.is_equal_approx(Vector3(1, 2, 3)),
 		"and the game drives it, because what a free camera's controls are is not this "
@@ -109,11 +109,11 @@ func _test_cameras() -> void:
 	)
 
 	m.rules.allow_roaming = false
-	var refused := m.set_mode("ada", GSSpectatorView.Mode.ROAMING)
+	var refused: GSResult = m.set_mode("ada", GSSpectatorView.Mode.ROAMING)
 	_check(not refused.ok, "and a server that forbids roaming refuses it")
 
 	m.fixed_cameras = [Transform3D(Basis.IDENTITY, Vector3(0, 20, 0))]
-	var _f := m.set_mode("ada", GSSpectatorView.Mode.FIXED)
+	var _f: GSResult = m.set_mode("ada", GSSpectatorView.Mode.FIXED)
 	_check(
 		m.camera_of("ada").origin.is_equal_approx(Vector3(0, 20, 0)),
 		"a fixed camera is one the map placed"
@@ -148,7 +148,7 @@ func _test_cameras_in_a_level() -> void:
 	await get_tree().physics_frame
 	var space := get_viewport().world_3d.direct_space_state
 
-	var _c := m.watch("ada", "bob", GSSpectatorView.Mode.CHASE)
+	var _c: GSResult = m.watch("ada", "bob", GSSpectatorView.Mode.CHASE)
 	var through := m.camera_of("ada").origin
 	_check(through.z > 2.0, "armed: with no level the chase camera is behind the wall (z %.2f)" % through.z)
 
@@ -290,7 +290,7 @@ func _host_sleeps(h: _Host) -> void:
 	h.manager.recheck_ticks = 1000
 	h.alive["a"] = false
 	h.death("a", Vector3.ZERO, "")
-	var _w := h.watch("a", "b")
+	var _w: GSResult = h.watch("a", "b")
 	h.advance_client(h.tick + 1)
 	h.advance_client(h.tick + 2)
 	h.alive["b"] = false
@@ -347,7 +347,7 @@ func _test_recheck() -> void:
 	var sleeper := _manager()
 	sleeper.recheck_ticks = 16
 	var _r := sleeper.setup()
-	var _w := sleeper.watch("ada", "bob")
+	var _w: GSResult = sleeper.watch("ada", "bob")
 	sleeper.advance(1)
 	_alive["bob"] = false
 	for t in range(2, 18):
@@ -366,7 +366,7 @@ func _test_delay_and_wire() -> void:
 	var res := m.setup()
 	_check(res.ok, "a delayed server sets up")
 
-	var _w := m.watch("ada", "bob")
+	var _w: GSResult = m.watch("ada", "bob")
 
 	for t in range(0, 60):
 		_poses["bob"] = Transform3D(Basis.IDENTITY, Vector3(float(t), 0, 0))
@@ -602,10 +602,10 @@ func _test_host() -> void:
 
 ## Stepping and free roam: refused for a player, forbidden when off, and guard_roam's rules.
 func _host_roam(h: _Host) -> void:
-	var cycled := h.step("a", 0)
+	var cycled: GSResult = h.step("a", 0)
 	_check(cycled.ok or cycled.error.code == GSError.CODE_FORBIDDEN, "step 0 cycles the camera or says why not")
 	_check(h.step("zzz", 1).error.code == GSError.CODE_STATE, "step refuses a viewer who is playing")
-	var roam := h.toggle_roam("a")
+	var roam: GSResult = h.toggle_roam("a")
 	_check(roam.ok and h.is_roaming("a"), "toggle_roam enters free roam when allowed")
 	_check(h.line_for("a").contains("free camera"), "line_for names the roam camera")
 	var was_touch := GSPlatform.touch_override

@@ -186,7 +186,7 @@ func _test_policy() -> void:
 		"nobody watches themselves"
 	)
 	_check(m.may_watch("ada", "bob").ok, "a dead player may watch their own side")
-	var refused := m.may_watch("ada", "cid")
+	var refused: GSResult = m.may_watch("ada", "cid")
 	_check(
 		not refused.ok,
 		"and not the other side, on a server with force_camera 1"
@@ -236,7 +236,7 @@ func _test_policy() -> void:
 	m.target_filter = Callable()
 
 	# The mode the policy actually gives, against the one that was asked for.
-	var _w := m.watch("ada", "bob", GSSpectatorView.Mode.CHASE)
+	var _w: GSResult = m.watch("ada", "bob", GSSpectatorView.Mode.CHASE)
 	_check(
 		m.view("ada").mode == GSSpectatorView.Mode.FIRST_PERSON,
 		"'own side only' also forces first person, because a chase camera behind a "
@@ -264,19 +264,19 @@ func _test_cycling() -> void:
 		+ "round in a circle of one"
 	)
 
-	var first := m.next_target("ada")
+	var first: GSResult = m.next_target("ada")
 	_check(first.ok, "next picks somebody")
 	_check(m.view("ada").target == "bob", "the first of them")
-	var _n2 := m.next_target("ada")
+	var _n2: GSResult = m.next_target("ada")
 	_check(m.view("ada").target == "cid", "and next moves on")
-	var _n3 := m.next_target("ada")
+	var _n3: GSResult = m.next_target("ada")
 	_check(m.view("ada").target == "bob", "and wraps")
-	var _p := m.previous_target("ada")
+	var _p: GSResult = m.previous_target("ada")
 	_check(m.view("ada").target == "cid", "and goes back")
 
 	_alive["bob"] = false
 	_alive["cid"] = false
-	var none := m.next_target("ada")
+	var none: GSResult = m.next_target("ada")
 	_check(
 		not none.ok,
 		"with nobody left to watch it says so rather than pointing at a corpse"
@@ -378,7 +378,7 @@ func _test_retargeting() -> void:
 			moves.append(to)
 	)
 
-	var _w := m.watch("ada", "bob")
+	var _w: GSResult = m.watch("ada", "bob")
 	_check(m.view("ada").target == "bob", "watching somebody")
 
 	_alive["bob"] = false
@@ -400,7 +400,7 @@ func _test_retargeting() -> void:
 	m.rules.auto_retarget = false
 	_world({"ada": 1, "bob": 1, "cid": 1})
 	_alive["ada"] = false
-	var _w2 := m.watch("ada", "bob")
+	var _w2: GSResult = m.watch("ada", "bob")
 	_alive["bob"] = false
 	m.advance(2)
 	_check(
