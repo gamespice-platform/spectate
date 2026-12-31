@@ -2,6 +2,8 @@
 
 Decides who a player may watch, which camera they get and where it goes, for when they die or have not joined a side. It gives you a `Transform3D` (or a 2D position and angle); your game puts its camera there.
 
+Requires Godot 4.7+.
+
 This GameSpice addon is MIT licensed and built with Claude Code. Run `examples/spectate_selftest.tscn` headless for its tests. It is in use: the games in [Zee's Games](https://zeesgames.com) are built on GameSpice addons and run on live servers, and their dead players are moved by this code. Bug reports go to the [issue tracker](https://github.com/gamespice-platform/spectate/issues).
 
 A spectator view is an easy way to cheat, so the server decides:
@@ -23,7 +25,7 @@ A dead player gets a short death cam where they fell, a freeze cam on their kill
 
 ## Install / Getting started
 
-1. Get [Godot 4.7](https://godotengine.org/download).
+1. Get [Godot 4.7+](https://godotengine.org/download).
 2. Either use [GameSpice Bootstrap](https://github.com/gamespice-platform/bootstrap), which clones every project and links the addons, or copy `addons/gs_spectate/` and [GameSpice Core](https://github.com/gamespice-platform/core)'s `addons/gs_core/` into your project and enable gs-spectate in *Project > Project Settings > Plugins*.
 
 GameSpice Core is the only addon it needs, and [GameSpice Sim](https://github.com/gamemann/gs-sim) must be installed: the spectator tick and the delayed view run in it.
