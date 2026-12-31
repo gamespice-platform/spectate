@@ -102,20 +102,6 @@ func _unset() -> GSResult:
 
 
 ## The free-roam key. Refused with a line to show when roaming is off.
-func toggle_roam(key: String) -> GSResult:
-	if manager == null:
-		return _unset()
-	if guard_roam:
-		if not authoritative:
-			return GSResult.fail(GSError.CODE_STATE, "A mirror is told, not asked.")
-		if not manager.is_spectating(key):
-			return GSResult.fail(GSError.CODE_STATE, "You are playing, not watching.")
-	if not manager.can_roam(key):
-		return GSResult.fail(GSError.CODE_FORBIDDEN, "Free roam is off on this server.")
-	return manager.toggle_roam(key)
-
-
-## Operator change of [code]force_camera[/code] (0 to 2), from the next decision on.
 func set_force_camera(force_camera: int) -> void:
 	if manager == null or manager.rules == null:
 		return
