@@ -1,5 +1,5 @@
 class_name GSSpectatorHost
-extends Node
+extends GSSimSpectatorHost
 
 ## The wrapper every game wrote around [GSSpectatorManager]: build it, bind the game questions, forward the viewer calls.
 ## Subclass and override [code]_participants[/code], [code]_team_of[/code], [code]_is_alive[/code], [code]_pose_of[/code] (see [method eye_pose]) and [code]_current_tick[/code]; add_child, [code]setup()[/code], then [code]advance_live()[/code] once a tick.
@@ -202,31 +202,6 @@ func stop(key: String) -> void:
 		manager.stop(key)
 
 
-func is_spectating(key: String) -> bool:
-	return manager != null and manager.is_spectating(key)
-
-
-func mode_of(key: String) -> int:
-	return int(manager.view(key, false).mode) if manager != null else 0
-
-
-## Who a viewer is watching, or "".
-func watching(key: String) -> String:
-	if not is_spectating(key):
-		return ""
-	return manager.view(key, false).target
-
-
-## Where the viewer's camera goes this frame. Identity when they are playing.
-func camera_for(key: String) -> Transform3D:
-	if not is_spectating(key):
-		return Transform3D.IDENTITY
-	var view := manager.view(key, false)
-	if view.mode == GSSpectatorView.Mode.FIXED and fixed_index_fn.is_valid():
-		view.fixed_index = int(fixed_index_fn.call(key))
-	return manager.camera_of(key)
-
-
 func next_target(key: String) -> GSResult:
 	return manager.next_target(key) if manager != null else _unset()
 
@@ -326,32 +301,6 @@ func apply_view(
 
 
 ## One HUD line, or "" while playing; on a touch screen it says "tap" and names no keys. Override for a game's own wording.
-func line_for(key: String) -> String:
-	if not is_spectating(key):
-		return ""
-	var view := manager.view(key, false)
-	var who := _name_of(view.target)
-	var touch := GSPlatform.has_touch()
-	var roam := "   %s: free camera" % roam_key if can_roam(key) and not touch else ""
-	match view.mode:
-		GSSpectatorView.Mode.DEATH_CAM:
-			return "you are out"
-		GSSpectatorView.Mode.FREEZE_CAM:
-			return "shot by %s" % who
-		GSSpectatorView.Mode.FIXED:
-			return "nobody left to watch%s" % roam
-		GSSpectatorView.Mode.ROAMING:
-			return "free camera" if touch else "free camera   %s back to players" % roam_key
-		GSSpectatorView.Mode.CHASE:
-			if touch:
-				return "watching %s  (behind)   tap: next" % who
-			return "watching %s  (behind)   click: next   F5: their eyes%s" % [who, roam]
-		_:
-			if touch:
-				return "watching %s   tap: next" % who
-			return "watching %s   click: next   F5: behind them%s" % [who, roam]
-
-
 func _name_of(key: String) -> String:
 	if name_fn.is_valid():
 		return String(name_fn.call(key))
