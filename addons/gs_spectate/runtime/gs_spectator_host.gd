@@ -75,35 +75,6 @@ func setup() -> GSResult:
 	return GSResult.success(null)
 
 
-## Everybody who could be watched.
-func _participants() -> PackedStringArray:
-	return PackedStringArray()
-
-
-## Zero is no team.
-func _team_of(_key: String) -> int:
-	return 0
-
-
-func _is_alive(_key: String) -> bool:
-	return true
-
-
-## Where somebody's eyes are, from where this process draws them. See [method eye_pose].
-func _pose_of(_key: String) -> Transform3D:
-	return Transform3D.IDENTITY
-
-
-## Where a dead player's body is now, or Vector3.INF for none. See [member GSSpectatorRules.death_cam_on_body].
-func _body_of(_key: String) -> Vector3:
-	return Vector3.INF
-
-
-## The simulation's tick, for [method advance_live] and [method death].
-func _current_tick() -> int:
-	return 0
-
-
 ## The game's rule defaults beyond the exports, on [param r] (which is returned). The
 ## operator's [code]force_camera[/code] and [code]allow_roaming[/code] are not set here.
 func _tune_rules(r: GSSpectatorRules) -> GSSpectatorRules:
@@ -124,12 +95,6 @@ func tune_rules(r: GSSpectatorRules) -> GSSpectatorRules:
 	r.chase_height = chase_height
 	r.history_ticks = maxi(int(history_seconds * rate), 2)
 	return _tune_rules(r)
-
-
-## A transform from a body's position and its pitch and yaw in degrees, eyes above it.
-func eye_pose(position: Vector3, pitch_deg: float, yaw_deg: float) -> Transform3D:
-	var basis := Basis.from_euler(Vector3(deg_to_rad(pitch_deg), deg_to_rad(yaw_deg), 0.0))
-	return Transform3D(basis, position + Vector3(0.0, eye_height, 0.0))
 
 
 func _unset() -> GSResult:
@@ -179,12 +144,6 @@ func set_overviews(cameras: Array[Transform3D]) -> void:
 
 
 ## One HUD line, or "" while playing; on a touch screen it says "tap" and names no keys. Override for a game's own wording.
-func _name_of(key: String) -> String:
-	if name_fn.is_valid():
-		return String(name_fn.call(key))
-	return key
-
-
 func describe() -> Dictionary:
 	return manager.describe() if manager != null else {}
 
