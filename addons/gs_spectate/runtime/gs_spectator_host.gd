@@ -39,6 +39,7 @@ var name_fn: Callable = Callable()
 var fixed_index_fn: Callable = Callable()
 
 var manager: GSSpectatorManager = null
+var _result_script: Script = GSResult
 
 var _stepping: bool = false
 var _preferring: bool = false
@@ -72,23 +73,6 @@ func setup() -> GSResult:
 		"roaming": manager.rules.roaming_permitted(),
 	})
 	return GSResult.success(null)
-
-
-## Left click or screen tap to the next target. Arrives unhandled, so a touch button that took the press never gets here.
-func _unhandled_input(event: InputEvent) -> void:
-	if tap_key != "" and is_next_press(event) and step(tap_key, 1).ok:
-		get_viewport().set_input_as_handled()
-
-
-## Whether [param event] is a real press that means "next": a touch, or a left click. The mouse a touch emulates and the touch a mouse emulates are skipped, or one tap would step twice.
-static func is_next_press(event: InputEvent) -> bool:
-	if event.device == InputEvent.DEVICE_ID_EMULATION:
-		return false
-	if event is InputEventScreenTouch:
-		return event.pressed
-	if event is InputEventMouseButton:
-		return event.pressed and event.button_index == MOUSE_BUTTON_LEFT
-	return false
 
 
 ## Everybody who could be watched.
@@ -148,101 +132,8 @@ func eye_pose(position: Vector3, pitch_deg: float, yaw_deg: float) -> Transform3
 	return Transform3D(basis, position + Vector3(0.0, eye_height, 0.0))
 
 
-func advance(tick: int) -> void:
-	if manager != null:
-		manager.advance(tick)
-
-
-## [method advance] at [method _current_tick], for a game that ticks here.
-func advance_live() -> void:
-	advance(_current_tick())
-
-
-## A client's tick when nothing emits respawns: a viewer seen dead and then alive is
-## playing again. "Seen dead" rather than "alive", because a kill can arrive before the
-## snapshot that says so.
-# native-twin: GSSimSpectate.client_step
-func advance_client(tick: int) -> void:
-	if manager == null:
-		return
-	var walk := manager.native.ready()
-	if walk != null:
-		walk.client_step(manager, tick, _seen_dead)  # perf-lint: allow dynamic_call one call a tick (gs-sim is asked by name)
-
-
-## Somebody died: starts the death cam chain. [param tick] -1 is [method _current_tick].
-func death(key: String, at: Vector3, by: String = "", tick: int = -1) -> void:
-	if manager != null:
-		manager.on_death(key, at, by, tick if tick >= 0 else _current_tick())
-
-
-func spawned(key: String) -> void:
-	if manager != null:
-		manager.on_spawn(key)
-		_seen_dead.erase(key)
-
-
-## Call after the roster dropped the player.
-func left(key: String) -> void:
-	if manager != null:
-		manager.on_leave(key)
-		_seen_dead.erase(key)
-
-
 func _unset() -> GSResult:
 	return GSResult.fail(GSError.CODE_STATE, "Spectating is not set up.")
-
-
-func watch(key: String, target: String) -> GSResult:
-	return manager.watch(key, target) if manager != null else _unset()
-
-
-func stop(key: String) -> void:
-	if manager != null:
-		manager.stop(key)
-
-
-func next_target(key: String) -> GSResult:
-	return manager.next_target(key) if manager != null else _unset()
-
-
-func previous_target(key: String) -> GSResult:
-	return manager.previous_target(key) if manager != null else _unset()
-
-
-## Next or previous target (direction 1 or -1), or the other camera (0), asked of the
-## authority. A mirror is told, not asked.
-func step(key: String, direction: int) -> GSResult:
-	if manager == null:
-		return _unset()
-	if not authoritative:
-		return GSResult.fail(GSError.CODE_STATE, "A mirror is told, not asked.")
-	if not manager.is_spectating(key):
-		return GSResult.fail(GSError.CODE_STATE, "You are playing, not watching.")
-	if direction == 0:
-		return cycle_mode(key)
-	_stepping = true
-	var moved := manager.next_target(key) if direction > 0 else manager.previous_target(key)
-	_stepping = false
-	return moved
-
-
-## First person, chase, then roaming when the policy allows it; a refusal says why.
-func cycle_mode(key: String) -> GSResult:
-	if manager == null:
-		return _unset()
-	var view := manager.view(key)
-	if not view.follows_target() or view.mode == GSSpectatorView.Mode.FREEZE_CAM:
-		return GSResult.fail(GSError.CODE_STATE, "There is nobody in front of this camera.")
-	var wanted := GSSpectatorView.Mode.CHASE
-	if view.mode == GSSpectatorView.Mode.CHASE:
-		wanted = GSSpectatorView.Mode.FIRST_PERSON
-	var res := manager.set_mode(key, wanted)
-	if res.ok and int(res.value) != wanted:
-		return GSResult.fail(
-			GSError.CODE_FORBIDDEN, "This server only lets you watch through their eyes."
-		)
-	return res
 
 
 ## The free-roam key. Refused with a line to show when roaming is off.
@@ -257,16 +148,6 @@ func toggle_roam(key: String) -> GSResult:
 	if not manager.can_roam(key):
 		return GSResult.fail(GSError.CODE_FORBIDDEN, "Free roam is off on this server.")
 	return manager.toggle_roam(key)
-
-
-func can_roam(key: String) -> bool:
-	if guard_roam and not is_spectating(key):
-		return false
-	return manager != null and manager.can_roam(key)
-
-
-func is_roaming(key: String) -> bool:
-	return is_spectating(key) and manager.view(key, false).mode == GSSpectatorView.Mode.ROAMING
 
 
 ## Operator change of [code]force_camera[/code] (0 to 2), from the next decision on.
@@ -285,9 +166,6 @@ func set_overviews(cameras: Array[Transform3D]) -> void:
 		manager.fixed_cameras = cameras
 
 
-## Client half: adopts a view the server decided, with its death position.
-func apply_view(
-	key: String, mode: int, target: String, killer: String, death_at: Vector3
 ) -> void:
 	if manager == null:
 		return
@@ -305,35 +183,6 @@ func _name_of(key: String) -> String:
 	if name_fn.is_valid():
 		return String(name_fn.call(key))
 	return key
-
-
-func _on_view_changed(key: String, mode: int, target: String) -> void:
-	_prefer_side(key, mode, target)
-	view_changed.emit(key)
-
-
-func _on_retargeted(key: String, _from: String, to: String, _reason: StringName) -> void:
-	_prefer_side(key, int(manager.view(key).mode), to)
-	view_changed.emit(key)
-
-
-## The manager takes the first allowed name in key order, a stranger; somebody who just fell
-## wants their own side. Only an automatic choice moves, never a viewer stepping.
-func _prefer_side(key: String, mode: int, target: String) -> void:
-	if not prefer_own_side or not authoritative or _stepping or _preferring or target == "":
-		return
-	if mode != GSSpectatorView.Mode.FIRST_PERSON and mode != GSSpectatorView.Mode.CHASE:
-		return
-	var mine := _team_of(key)
-	if mine <= 0 or _team_of(target) == mine:
-		return
-	for candidate in manager.targets_for(key):
-		if _team_of(candidate) != mine:
-			continue
-		_preferring = true
-		var _moved := manager.watch(key, candidate, mode)
-		_preferring = false
-		return
 
 
 func describe() -> Dictionary:

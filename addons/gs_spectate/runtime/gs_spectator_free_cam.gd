@@ -1,5 +1,5 @@
 class_name GSSpectatorFreeCam
-extends RefCounted
+extends GSSimSpectatorFreeCam
 
 ## The controls of a roaming camera, forwarding to GameSpice Camera's [GSCameraFreeLook].
 ##
@@ -33,7 +33,6 @@ var rules: GSSpectatorRules = null
 const MAX_PITCH := GSCameraFreeLook.MAX_PITCH
 
 var _look := GSCameraFreeLook.new()
-var _cfg := GSCameraConfig.new()
 
 var position: Vector3:
 	get: return _look.position
@@ -47,30 +46,3 @@ var yaw: float:
 var pitch: float:
 	get: return _look.pitch
 	set(v): _look.pitch = v
-
-
-## Start from an existing camera, so a roam begins where the spectator already was.
-func seed_from(t: Transform3D) -> void:
-	_look.seed_from(t)
-
-
-## Turn by [param delta_angles] radians: x is yaw, y is pitch (up positive).
-func look(delta_angles: Vector2) -> void:
-	_look.look(delta_angles)
-
-
-func basis() -> Basis:
-	return _look.get_basis()
-
-
-func transform() -> Transform3D:
-	return _look.get_transform()
-
-
-## Fly for [param delta] seconds. [param move] is x right, y up (world up), z forward along the view; each in -1..1.
-func step(move: Vector3, fast: bool, slow: bool, delta: float) -> Transform3D:
-	var r := rules if rules != null else GSSpectatorRules.new()
-	_cfg.free_speed = r.roam_speed
-	_cfg.free_fast_scale = r.roam_fast_scale
-	_cfg.free_slow_scale = r.roam_slow_scale
-	return _look.step(_cfg, move, fast, slow, delta)
