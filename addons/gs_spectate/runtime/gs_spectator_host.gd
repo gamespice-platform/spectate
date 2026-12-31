@@ -101,7 +101,7 @@ func _unset() -> GSResult:
 	return GSResult.fail(GSError.CODE_STATE, "Spectating is not set up.")
 
 
-## The free-roam key. Refused with a line to show when roaming is off.
+## Operator change of [code]force_camera[/code] (0 to 2), from the next decision on.
 func set_force_camera(force_camera: int) -> void:
 	if manager == null or manager.rules == null:
 		return
@@ -117,19 +117,6 @@ func set_overviews(cameras: Array[Transform3D]) -> void:
 		manager.fixed_cameras = cameras
 
 
-) -> void:
-	if manager == null:
-		return
-	var view := manager.view(key)
-	view.mode = clampi(mode, 0, GSSpectatorView.Mode.size() - 1) as GSSpectatorView.Mode
-	view.target = target
-	view.killer = killer
-	view.death_position = death_at
-	view.until_tick = -1
-	view_changed.emit(key)
-
-
-## One HUD line, or "" while playing; on a touch screen it says "tap" and names no keys. Override for a game's own wording.
 func describe() -> Dictionary:
 	return manager.describe() if manager != null else {}
 
