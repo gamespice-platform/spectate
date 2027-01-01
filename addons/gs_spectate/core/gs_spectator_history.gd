@@ -29,6 +29,7 @@ func _init(p_capacity: int = 128) -> void:
 	set_capacity(p_capacity)
 
 
+# hot-script: hook for scripts; Rust keeps the history. Per-tick work here: WRITE IT IN RUST.
 func capacity() -> int:
 	return _capacity
 
