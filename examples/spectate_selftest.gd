@@ -290,7 +290,7 @@ func _host_sleeps(h: _Host) -> void:
 	h.manager.recheck_ticks = 1000
 	h.alive["a"] = false
 	h.death("a", Vector3.ZERO, "")
-	var _w: GSResult = h.watch("a", "b")
+	var _w: GSResult = h.call(&"watch", "a", "b")
 	h.advance_client(h.tick + 1)
 	h.advance_client(h.tick + 2)
 	h.alive["b"] = false
@@ -539,9 +539,9 @@ func _test_host_subclass() -> void:
 	_check(h.setup().ok, "the subclass sets up")
 	var sn_viewer: StringName = &"a"
 	var sn_target: StringName = &"b"
-	_check(h.watch(sn_viewer, sn_target).ok, "StringName keys are accepted by the String-keyed calls")
+	_check(h.call(&"watch", sn_viewer, sn_target).ok, "StringName keys are accepted by the String-keyed calls")
 	_check(h.watching("a") == "b" and h.watched == ["a"], "an override sees the call and super does the work")
-	h.stop(sn_viewer)
+	h.call(&"stop", sn_viewer)
 	_check(not h.is_spectating("a") and h.watched == ["a", "stop a"], "stop goes through the override too")
 	h.queue_free()
 
@@ -555,7 +555,7 @@ func _test_host() -> void:
 	h.prefer_own_side = true
 	h.teams = {"a": 1, "b": 1, "c": 2}
 	h.alive = {"a": true, "b": true, "c": true}
-	_check(h.watch("a", "b").error.code == GSError.CODE_STATE, "a call before setup fails with CODE_STATE, not a null deref")
+	_check(h.call(&"watch", "a", "b").error.code == GSError.CODE_STATE, "a call before setup fails with CODE_STATE, not a null deref")
 	_check(h.camera_for("a") == Transform3D.IDENTITY, "no camera before setup")
 	add_child(h)
 	_check(h.setup().ok, "setup succeeds")
