@@ -20,5 +20,6 @@ extends RefCounted
 # 7: gs-sim only: GSSpectatorNative.enabled and GSSpectatorHistory.record_owned are gone;
 #    GSSpectatorHistory.record_from records everybody in one call.
 # 8: GSSpectatorManager.news is gone: a tick is gs-sim's GSSimSpectate.advance and client_step (needs GameSpice Sim API 327).
-const LEVEL := 8
-const OLDEST := 8
+# 9: Gone with the move into GameSpice Sim (needs 1129): GSSpectatorNative.ready and bits.
+const LEVEL := 9
+const OLDEST := 9
