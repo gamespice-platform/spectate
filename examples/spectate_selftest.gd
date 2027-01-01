@@ -481,28 +481,23 @@ class _Host:
 	var tick: int = 0
 
 	@warning_ignore("native_method_override")
-	@warning_ignore("native_method_override")
 	func _participants() -> PackedStringArray:
 		var out := PackedStringArray(teams.keys())
 		out.sort()
 		return out
 
 	@warning_ignore("native_method_override")
-	@warning_ignore("native_method_override")
 	func _team_of(key: String) -> int:
 		return int(teams.get(key, 0))
 
-	@warning_ignore("native_method_override")
 	@warning_ignore("native_method_override")
 	func _is_alive(key: String) -> bool:
 		return bool(alive.get(key, false))
 
 	@warning_ignore("native_method_override")
-	@warning_ignore("native_method_override")
 	func _pose_of(key: String) -> Transform3D:
 		return eye_pose(Vector3(float(teams.get(key, 0)), 0.0, 0.0), 0.0, 90.0)
 
-	@warning_ignore("native_method_override")
 	@warning_ignore("native_method_override")
 	func _current_tick() -> int:
 		return tick
@@ -518,12 +513,10 @@ class _LoggingHost:
 	var watched: Array = []
 
 	@warning_ignore("native_method_override")
-	@warning_ignore("native_method_override")
 	func watch(key: String, target: String) -> GSResult:
 		watched.append(key)
 		return super.watch(key, target)
 
-	@warning_ignore("native_method_override")
 	@warning_ignore("native_method_override")
 	func stop(key: String) -> void:
 		watched.append("stop " + key)
@@ -732,16 +725,13 @@ class _MatchHost extends GSSpectatorHost:
 	var sides: Dictionary = {}
 
 	@warning_ignore("native_method_override")
-	@warning_ignore("native_method_override")
 	func _participants() -> PackedStringArray:
 		return PackedStringArray(alive.keys())
 
 	@warning_ignore("native_method_override")
-	@warning_ignore("native_method_override")
 	func _team_of(key: String) -> int:
 		return sides.get(key, 0)
 
-	@warning_ignore("native_method_override")
 	@warning_ignore("native_method_override")
 	func _is_alive(key: String) -> bool:
 		return alive.get(key, false)
