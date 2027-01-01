@@ -648,7 +648,7 @@ func _host_taps(h: _Host) -> void:
 	_check(not GSSpectatorHost.is_next_press(emu), "the mouse a touch emulates is not a second press")
 	h.tap_key = "a"
 	var before := h.watching("a")
-	h._unhandled_input(tap)
+	h.get_viewport().push_input(tap, true)
 	_check(h.watching("a") != before, "a synthetic tap advances the target")
 	var taker := _TouchTaker.new()
 	add_child(taker)
