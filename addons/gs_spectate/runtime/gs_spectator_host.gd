@@ -40,6 +40,8 @@ var fixed_index_fn: Callable = Callable()
 
 var manager: GSSpectatorManager = null
 var _result_script: Script = GSResult
+# The native HUD line reads the test override of GSPlatform through this.
+var _platform_class: Script = GSPlatform
 
 var _stepping: bool = false
 var _preferring: bool = false
